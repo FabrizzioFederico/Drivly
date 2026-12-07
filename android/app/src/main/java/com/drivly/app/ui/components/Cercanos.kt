@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.drivly.app.data.api.GarajeDisponible
 import com.drivly.app.ui.ars
+import com.drivly.app.ui.distancia
 import com.drivly.app.ui.theme.DrivlyTheme
 
 /**
@@ -49,7 +50,7 @@ private fun FilaCercano(g: GarajeDisponible, alElegir: ((GarajeDisponible) -> Un
     ) {
         Column(Modifier.weight(1f)) {
             Text(g.nombre, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${g.direccion} · a ${g.distanciaM} m", style = MaterialTheme.typography.bodySmall, color = secundario)
+            Text("${g.direccion} · a ${distancia(g.distanciaM)}", style = MaterialTheme.typography.bodySmall, color = secundario)
         }
         Column(horizontalAlignment = Alignment.End) {
             Text("${g.lugaresLibres} libres", color = DrivlyTheme.colores.exito.texto, fontWeight = FontWeight.ExtraBold)

@@ -85,7 +85,8 @@ interface DrivlyApi {
         @Query("lng") lng: Double,
         @Query("inicio") inicio: String,
         @Query("fin") fin: String,
-        @Query("radio") radio: Int = 1000,
+        // Toda CABA (el servidor igual nunca busca en menos): ver RADIO_BUSQUEDA_M en el backend
+        @Query("radio") radio: Int = 25_000,
         @Query("modalidad") modalidad: String = "HORA",
         /** Con el vehículo, el precio es el de su categoría y no aparecen garajes sin tarifa para él. */
         @Query("vehiculo") vehiculo: String? = null,

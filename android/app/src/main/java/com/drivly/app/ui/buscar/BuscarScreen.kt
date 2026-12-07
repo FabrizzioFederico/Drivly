@@ -70,6 +70,7 @@ import com.drivly.app.data.comoErrorDrivly
 import com.drivly.app.data.tienePermisoDeUbicacion
 import com.drivly.app.data.ubicacionActual
 import com.drivly.app.ui.ars
+import com.drivly.app.ui.distancia
 import com.drivly.app.ui.components.Calificacion
 import com.drivly.app.ui.components.FotoGaraje
 import com.drivly.app.ui.components.ListaCercanos
@@ -342,7 +343,7 @@ private fun TarjetaGaraje(g: GarajeDisponible, elegido: Boolean, precioExacto: B
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(g.nombre, style = MaterialTheme.typography.titleMedium)
-                Text("${g.distanciaM} m", style = MaterialTheme.typography.labelMedium,
+                Text(distancia(g.distanciaM), style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(g.direccion, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

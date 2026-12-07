@@ -17,6 +17,13 @@ private val FECHA = DateTimeFormatter.ofPattern("d 'de' MMM yyyy", ARGENTINA)
 fun esAbono(modalidad: String): Boolean = modalidad != "HORA" && modalidad != "PRESENCIAL"
 
 /** "4080.00" -> "$ 4.080" (como ars() de la web). */
+/** "850 m", "3,2 km" o "12 km": la búsqueda cubre toda CABA y las distancias pueden ser largas. */
+fun distancia(metros: Int): String = when {
+    metros < 1000 -> "$metros m"
+    metros < 10_000 -> "%.1f km".format(metros / 1000.0).replace('.', ',')
+    else -> "${(metros + 500) / 1000} km"
+}
+
 fun ars(monto: String): String {
     val formato = NumberFormat.getCurrencyInstance(ARGENTINA).apply { maximumFractionDigits = 0 }
     return formato.format(runCatching { BigDecimal(monto) }.getOrDefault(BigDecimal.ZERO))

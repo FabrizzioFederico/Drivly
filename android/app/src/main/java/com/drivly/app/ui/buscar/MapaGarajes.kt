@@ -53,6 +53,7 @@ import com.mapbox.maps.plugin.scalebar.scalebar
 private val ESTILO_CLARO = Style.LIGHT
 private val ESTILO_OSCURO = Style.DARK
 private const val ZOOM = 14.5
+private const val GARAJES_ENCUADRADOS = 5
 
 private const val FUENTE_GARAJES = "garajes"
 private const val CAPA_GARAJES = "garajes-capa"
@@ -145,7 +146,8 @@ fun MapaGarajes(
         s.getSourceAs<GeoJsonSource>(FUENTE_YO)?.featureCollection(FeatureCollection.fromFeatures(yo))
     }
 
-    // Al cambiar la búsqueda, la cámara encuadra al conductor y a todos los garajes (el radio es de 1 km)
+    // Al cambiar la búsqueda, la cámara encuadra al conductor y a los garajes más cercanos. La búsqueda cubre toda
+    // CABA: encuadrar todos alejaría el mapa hasta ver la ciudad entera. Los demás se ven deslizando el mapa.
     LaunchedEffect(posicion, garajes) {
         val mapa = vista.mapboxMap
         val yo = Point.fromLngLat(posicion.lng, posicion.lat)
@@ -157,7 +159,8 @@ fun MapaGarajes(
             val bordes = EdgeInsets(
                 margen + margenSuperior.value * d, margen, margen + margenInferior.value * d, margen + margenDerecho.value * d,
             )
-            val puntos = listOf(yo) + garajes.map { Point.fromLngLat(it.lng.toDouble(), it.lat.toDouble()) }
+            val puntos = listOf(yo) + garajes.sortedBy { it.distanciaM }.take(GARAJES_ENCUADRADOS)
+                .map { Point.fromLngLat(it.lng.toDouble(), it.lat.toDouble()) }
             mapa.cameraForCoordinates(puntos, CameraOptions.Builder().build(), bordes, ZOOM + 2, null) { camara ->
                 mapa.easeTo(camara, mapAnimationOptions { duration(600) })
             }

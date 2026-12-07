@@ -136,12 +136,15 @@ def test_admin_no_ve_garaje_ajeno(otro_admin, garaje, cliente):
     assert cliente(otro_admin).get(f"/api/garajes/{garaje.id}/").status_code == 404
 
 
-def test_busqueda_por_cercania(conductor, admin_garaje, garaje, cliente):
-    Garaje.objects.create(admin=admin_garaje, nombre="Lejos", cuit="30-71234567-1", direccion="Belgrano",
-                          lat=Decimal("-34.562"), lng=Decimal("-58.456"), capacidad=10)  # ~3,8 km
+def test_busqueda_cubre_toda_caba_ordenada_por_cercania(conductor, admin_garaje, garaje, cliente):
+    Garaje.objects.create(admin=admin_garaje, nombre="Mataderos", cuit="30-71234567-1", direccion="Av. Directorio 6200",
+                          lat=Decimal("-34.660"), lng=Decimal("-58.505"), capacidad=10)  # ~10 km de Palermo
+    Garaje.objects.create(admin=admin_garaje, nombre="La Plata", cuit="30-71234567-1", direccion="Calle 7 y 50",
+                          lat=Decimal("-34.921"), lng=Decimal("-57.954"), capacidad=10)  # ~55 km: fuera de CABA
+    # Aunque una versión vieja de la app pida 1 km, se busca en toda la ciudad
     r = cliente(conductor).get("/api/garajes/", {"lat": "-34.5885", "lng": "-58.4305", "radio": 1000})
-    assert [g["nombre"] for g in r.data] == ["Garaje Palermo"]
-    assert r.data[0]["distancia_m"] < 100
+    assert [g["nombre"] for g in r.data] == ["Garaje Palermo", "Mataderos"]
+    assert r.data[0]["distancia_m"] < 100 and 9000 < r.data[1]["distancia_m"] < 12000
 
 
 def test_desactivar_oculta_al_conductor(admin_garaje, conductor, garaje, cliente):

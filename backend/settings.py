@@ -188,7 +188,10 @@ DRIVLY_CONTACTO_EMAIL = env("CONTACTO_EMAIL", default="")
 
 # --- Reglas de negocio (documentación, sección 1) --------------------------
 DRIVLY_HOLD_TTL = timedelta(minutes=env.int("HOLD_TTL_MIN", default=5))
-DRIVLY_RADIO_CERCANOS_M = env.int("RADIO_CERCANOS_M", default=1000)
+DRIVLY_RADIO_CERCANOS_M = env.int("RADIO_CERCANOS_M", default=1000)  # alternativas cuando un garaje está lleno
+# Búsqueda del conductor: toda CABA. La ciudad mide unos 20 km de punta a punta, así que con 25 km desde cualquier
+# punto de la ciudad entran todos los garajes. Las alternativas a un garaje lleno siguen siendo las cercanas (1 km).
+DRIVLY_RADIO_BUSQUEDA_M = env.int("RADIO_BUSQUEDA_M", default=25000)
 # Un vehículo EN_CURSO pasado su fin (overstay activo) se proyecta ocupando hasta ahora + este margen
 DRIVLY_OVERSTAY_PROYECCION = timedelta(minutes=env.int("OVERSTAY_PROYECCION_MIN", default=60))
 # Overstay impago (regla 4): desde cuándo la deuda sigue a la patente, cuándo es incobrable y cuándo se recuerda

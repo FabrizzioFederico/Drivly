@@ -76,7 +76,7 @@ class GarajeViewSet(viewsets.ModelViewSet):
             return super().list(request, *args, **kwargs)
         try:
             lat, lng = Decimal(lat), Decimal(lng)
-            radio = int(request.query_params.get("radio", settings.DRIVLY_RADIO_CERCANOS_M))
+            radio = max(int(request.query_params.get("radio", 0)), settings.DRIVLY_RADIO_BUSQUEDA_M)
         except (InvalidOperation, ValueError):
             raise ValidationError("lat, lng y radio deben ser numéricos.")
         lat_min, lat_max, lng_min, lng_max = caja_alrededor(lat, lng, radio)
@@ -105,14 +105,15 @@ class GarajeViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["get"])
     def disponibles(self, request):
         """
-        GET /api/garajes/disponibles/?lat&lng&radio&inicio&fin&modalidad
+        GET /api/garajes/disponibles/?lat&lng&radio&inicio&fin&modalidad (radio mínimo: toda CABA, RADIO_BUSQUEDA_M)
         Garajes que ofrecen la modalidad, con lugares libres en TODO el intervalo. Los llenos vienen
         con lugares_libres = 0 para que la app ofrezca los cercanos.
         """
         p = request.query_params
         try:
             lat, lng = Decimal(p["lat"]), Decimal(p["lng"])
-            radio = int(p.get("radio", settings.DRIVLY_RADIO_CERCANOS_M))
+            # Toda CABA: aunque una versión vieja de la app pida 1 km, se busca en el radio de búsqueda
+            radio = max(int(p.get("radio", 0)), settings.DRIVLY_RADIO_BUSQUEDA_M)
         except (KeyError, InvalidOperation, ValueError):
             raise ValidationError("lat y lng son obligatorios y numéricos.")
         modalidad, ini, fin = _intervalo(p)
