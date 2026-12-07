@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import com.drivly.app.data.api.PaginaResenas
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -164,4 +168,69 @@ fun DialogoResenas(garaje: String, resenas: List<Resena>?, error: String?, alCer
         },
         confirmButton = { TextButton(onClick = alCerrar) { Text("Cerrar") } },
     )
+}
+
+
+/**
+ * "Lo que dicen los conductores": el promedio, cuántas opiniones hay de cada cantidad de estrellas y las tres más
+ * relevantes (primero las que tienen comentario escrito), con la respuesta del garaje.
+ */
+@Composable
+fun SeccionOpiniones(opiniones: PaginaResenas, alVerTodas: () -> Unit) {
+    val resumen = opiniones.resumen
+    Tarjeta(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Lo que dicen los conductores", style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("%.1f".format(resumen.estrellas ?: 0.0).replace('.', ','),
+                        style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                    Estrellas(((resumen.estrellas ?: 0.0) + 0.5).toInt(), tamano = 14.dp)
+                    Text(if (resumen.cantidad == 1) "1 opinión" else "${resumen.cantidad} opiniones",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (n in 5 downTo 1) {
+                        val cuantas = resumen.porEstrellas[n.toString()] ?: 0
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "$n estrellas: $cuantas" }) {
+                            Text("$n", style = MaterialTheme.typography.labelSmall)
+                            LinearProgressIndicator(
+                                progress = { if (resumen.cantidad > 0) cuantas.toFloat() / resumen.cantidad else 0f },
+                                modifier = Modifier.weight(1f).height(6.dp),
+                                color = COLOR_ESTRELLA,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                drawStopIndicator = {},
+                            )
+                        }
+                    }
+                }
+            }
+            opiniones.results.take(3).forEach { r ->
+                HorizontalDivider()
+                Opinion(r)
+            }
+            if (resumen.cantidad > 3) {
+                TextButton(onClick = alVerTodas, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text("Ver las ${resumen.cantidad} opiniones")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Opinion(r: Resena) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Estrellas(r.estrellas, tamano = 14.dp)
+            Text("${r.autor} · ${fecha(r.creadaEn)}", style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (r.comentario.isNotBlank()) Text(r.comentario, style = MaterialTheme.typography.bodyMedium)
+        if (r.respuesta.isNotBlank()) {
+            Text("Respuesta del garaje: ${r.respuesta}", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp))
+        }
+    }
 }

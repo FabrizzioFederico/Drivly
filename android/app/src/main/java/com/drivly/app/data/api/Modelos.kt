@@ -146,6 +146,8 @@ data class GarajeDisponible(
     /** Promedio de las reseñas (null si nadie calificó) y cuántas hay. */
     val estrellas: Double? = null,
     @SerialName("cantidad_resenas") val cantidadResenas: Int = 0,
+    /** El último comentario escrito, como adelanto de las opiniones en la tarjeta. */
+    @SerialName("ultimo_comentario") val ultimoComentario: String? = null,
 )
 
 /** "Explorá la ciudad": un lugar conocido de CABA (se editan en el admin de Django). */
@@ -210,7 +212,12 @@ data class Resena(
 )
 
 @Serializable
-data class ResumenResenas(val estrellas: Double? = null, val cantidad: Int = 0)
+data class ResumenResenas(
+    val estrellas: Double? = null,
+    val cantidad: Int = 0,
+    /** Cuántas opiniones hay de cada cantidad de estrellas: {"5": 12, "4": 3, ...}. */
+    @SerialName("por_estrellas") val porEstrellas: Map<String, Int> = emptyMap(),
+)
 
 @Serializable
 data class PaginaResenas(val resumen: ResumenResenas = ResumenResenas(), val results: List<Resena> = emptyList())

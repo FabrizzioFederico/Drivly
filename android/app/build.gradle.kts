@@ -127,6 +127,10 @@ dependencies {
 
     // Mapa (Mapbox) y ubicación del conductor
     implementation(libs.mapbox)
+    // "Cómo llegar" dentro de la app: ruta, indicaciones giro a giro con voz y recálculo
+    implementation(libs.mapbox.navegacion)
+    implementation(libs.mapbox.navegacion.ui)
+    implementation(libs.androidx.constraintlayout) // el panel de maniobras de Mapbox está hecho con ConstraintLayout
     implementation(libs.play.services.location)
 
     testImplementation(libs.junit)

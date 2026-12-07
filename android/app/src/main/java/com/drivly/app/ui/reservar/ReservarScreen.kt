@@ -84,6 +84,7 @@ import com.drivly.app.data.descargarImagen
 import com.drivly.app.ui.ars
 import com.drivly.app.ui.components.Calificacion
 import com.drivly.app.ui.components.DialogoResenas
+import com.drivly.app.ui.components.SeccionOpiniones
 import com.drivly.app.ui.components.EstadoChip
 import com.drivly.app.ui.components.ListaCercanos
 import com.drivly.app.ui.components.Tarjeta
@@ -317,6 +318,10 @@ fun ReservarScreen(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
             vm.cercanos?.let { ListaCercanos("Garajes cercanos con lugar en ese horario", it, alElegir = alCambiarGaraje) }
+            // Lo que dicen otros conductores: a la vista, sin tener que abrir nada
+            vm.opiniones?.takeIf { it.resumen.cantidad > 0 }?.let { op ->
+                SeccionOpiniones(op, alVerTodas = { verOpiniones = true })
+            }
         }
     }
 

@@ -18,6 +18,7 @@ class GarajeDisponibleSerializer(serializers.Serializer):
     foto = serializers.CharField(allow_null=True)  # ruta relativa (/api/media/...) o null
     estrellas = serializers.FloatField(allow_null=True)  # promedio de las reseñas, null si no tiene
     cantidad_resenas = serializers.IntegerField()
+    ultimo_comentario = serializers.CharField(allow_null=True, required=False)  # adelanto de las opiniones
 
 
 class GarajeResumenSerializer(serializers.Serializer):

@@ -97,3 +97,28 @@ def test_promedio_en_el_detalle_y_en_la_busqueda(cliente, conductor, garaje, veh
         "inicio": inicio.isoformat(), "fin": (inicio + timedelta(hours=1)).isoformat(),
     }).json()
     assert [(g["estrellas"], g["cantidad_resenas"]) for g in busqueda] == [(4.3, 3)]
+
+
+def test_orden_relevantes_y_adelanto_en_la_busqueda(cliente, conductor, garaje, vehiculo, settings):  # noqa: F811
+    from garajes.models import Tarifa
+
+    settings.DRIVLY_PAGOS_SIMULADOS = True
+    Tarifa.objects.get_or_create(garaje=garaje, categoria="AUTO", modalidad="HORA",
+                                 defaults={"precio_fraccion": 1000, "fraccion_min": 15, "minimo_fracciones": 1})
+    textos = ["Muy buena atención", "", "Lugar amplio y seguro", ""]
+    for i, texto in enumerate(textos):  # la última creada es la más nueva
+        r = crear_reserva(garaje, vehiculo, en(-600 + i * 60), en(-560 + i * 60), EstadoReserva.FINALIZADA)
+        calificar(cliente(conductor), r, 5 - i % 2, texto)
+
+    url = f"/api/garajes/{garaje.id}/resenas/"
+    recientes = [x["comentario"] for x in cliente(conductor).get(url).json()["results"]]
+    assert recientes == ["", "Lugar amplio y seguro", "", "Muy buena atención"]
+    relevantes = [x["comentario"] for x in cliente(conductor).get(url, {"orden": "relevantes"}).json()["results"]]
+    assert relevantes == ["Lugar amplio y seguro", "Muy buena atención", "", ""]
+
+    inicio = timezone.localtime() + timedelta(days=1)
+    busqueda = cliente(conductor).get("/api/garajes/disponibles/", {
+        "lat": str(garaje.lat), "lng": str(garaje.lng),
+        "inicio": inicio.isoformat(), "fin": (inicio + timedelta(hours=1)).isoformat(),
+    }).json()
+    assert busqueda[0]["ultimo_comentario"] == "Lugar amplio y seguro"

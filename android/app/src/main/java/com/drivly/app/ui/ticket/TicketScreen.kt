@@ -77,7 +77,7 @@ import java.time.OffsetDateTime
 /** El QR es estático y firmado: se descarga una vez y queda guardado para mostrarlo sin señal (RFM-09). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TicketScreen(reservaId: String, alVolver: (mensaje: String?) -> Unit) {
+fun TicketScreen(reservaId: String, alVolver: (mensaje: String?) -> Unit, alComoLlegar: (GarajeResumen) -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as DrivlyApplication
     val alcance = rememberCoroutineScope()
@@ -165,7 +165,7 @@ fun TicketScreen(reservaId: String, alVolver: (mensaje: String?) -> Unit) {
                 }
                 r.garaje?.let { g ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = { comoLlegar(context, g) }, modifier = Modifier.weight(1f).height(56.dp)) {
+                        Button(onClick = { alComoLlegar(g) }, modifier = Modifier.weight(1f).height(56.dp)) {
                             Icon(Icons.Filled.Directions, contentDescription = null, Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Cómo llegar")
@@ -238,21 +238,6 @@ private fun BrilloMaximo() {
         val anterior = ventana.attributes.screenBrightness
         ventana.attributes = ventana.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL }
         onDispose { ventana.attributes = ventana.attributes.apply { screenBrightness = anterior } }
-    }
-}
-
-/**
- * Abre la app de mapas que prefiera el conductor (Google Maps, Waze...) con el garaje marcado.
- * Si no hay ninguna instalada, Google Maps en el navegador.
- */
-private fun comoLlegar(context: Context, g: GarajeResumen) {
-    val etiqueta = Uri.encode("${g.nombre}, ${g.direccion}")
-    val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:${g.lat},${g.lng}?q=${g.lat},${g.lng}($etiqueta)"))
-    try {
-        context.startActivity(geo)
-    } catch (e: ActivityNotFoundException) {
-        context.startActivity(Intent(Intent.ACTION_VIEW,
-            Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${g.lat},${g.lng}")))
     }
 }
 

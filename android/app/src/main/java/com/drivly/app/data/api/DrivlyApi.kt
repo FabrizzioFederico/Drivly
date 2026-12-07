@@ -134,7 +134,7 @@ interface DrivlyApi {
     suspend fun lugares(): List<Lugar>
 
     @GET("garajes/{id}/resenas/")
-    suspend fun resenas(@Path("id") garajeId: String): PaginaResenas
+    suspend fun resenas(@Path("id") garajeId: String, @Query("orden") orden: String = "relevantes"): PaginaResenas
 
     /** Crea o corrige la calificación de una estadía terminada. */
     @PUT("reservas/{id}/resena/")

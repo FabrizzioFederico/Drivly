@@ -20,6 +20,9 @@ zxing = "3.5.3"
 camerax = "1.4.2"
 mlkitBarcode = "17.3.0"
 mapbox = "11.35.0"
+# Navegación giro a giro de Mapbox: la 3.35.0 es la pareja exacta del SDK de mapas 11.35.0
+mapboxNavegacion = "3.35.0"
+constraintlayout = "2.2.1"
 playServicesLocation = "21.4.0"
 splashscreen = "1.2.0"
 firebaseBom = "33.7.0"
@@ -62,6 +65,9 @@ androidx-camera-view = { group = "androidx.camera", name = "camera-view", versio
 mlkit-barcode = { group = "com.google.mlkit", name = "barcode-scanning", version.ref = "mlkitBarcode" }
 # Edición "ndk27" de Mapbox: librerías nativas alineadas a 16 KB (requisito de Google Play para Android 15+)
 mapbox = { group = "com.mapbox.maps", name = "android-ndk27", version.ref = "mapbox" }
+mapbox-navegacion = { group = "com.mapbox.navigationcore", name = "android-ndk27", version.ref = "mapboxNavegacion" }
+androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }
+mapbox-navegacion-ui = { group = "com.mapbox.navigationcore", name = "ui-components-ndk27", version.ref = "mapboxNavegacion" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "splashscreen" }
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
 

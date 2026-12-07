@@ -33,6 +33,7 @@ import com.mapbox.maps.ScreenCoordinate
 import com.mapbox.maps.Style
 import com.mapbox.maps.extension.style.expressions.dsl.generated.get
 import com.mapbox.maps.extension.style.expressions.dsl.generated.switchCase
+import com.mapbox.maps.extension.localization.localizeLabels
 import com.mapbox.maps.extension.style.layers.addLayer
 import com.mapbox.maps.extension.style.layers.generated.circleLayer
 import com.mapbox.maps.extension.style.layers.generated.symbolLayer
@@ -134,6 +135,7 @@ fun MapaGarajes(
     LaunchedEffect(urlEstilo) {
         estiloListo = null
         vista.mapboxMap.loadStyle(urlEstilo) { s ->
+            s.localizeLabels(java.util.Locale("es", "AR")) // nombres de calles y lugares en castellano
             agregarCapas(s, oscuro)
             estiloListo = s
         }

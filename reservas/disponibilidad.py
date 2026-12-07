@@ -2,10 +2,10 @@
 from decimal import Decimal
 
 from django.conf import settings
-from django.db.models import Avg, Count, Min
+from django.db.models import Avg, Count, Min, OuterRef, Subquery
 
 from garajes.geo import caja_alrededor, distancia_m
-from garajes.models import Garaje, Tarifa
+from garajes.models import Garaje, Resena, Tarifa
 
 from .models import Modalidad
 from .ocupacion import lugares_libres
@@ -49,7 +49,11 @@ def garajes_con_disponibilidad(lat, lng, ini, fin, modalidad=Modalidad.HORA, rad
     ))
     if excluir_id:
         candidatos = candidatos.exclude(id=excluir_id)
-    candidatos = candidatos.annotate(estrellas_promedio=Avg("resenas__estrellas"), cantidad_resenas=Count("resenas"))
+    # El último comentario escrito: la tarjeta de la búsqueda lo muestra como adelanto de las opiniones
+    ultimo = (Resena.objects.filter(garaje=OuterRef("pk")).exclude(comentario="")
+              .order_by("-creada_en").values("comentario")[:1])
+    candidatos = candidatos.annotate(estrellas_promedio=Avg("resenas__estrellas"), cantidad_resenas=Count("resenas"),
+                                     ultimo_comentario=Subquery(ultimo))
 
     resultado = []
     for g in candidatos:
@@ -64,6 +68,7 @@ def garajes_con_disponibilidad(lat, lng, ini, fin, modalidad=Modalidad.HORA, rad
             "foto": g.foto.url if g.foto else None,
             "estrellas": round(float(g.estrellas_promedio), 1) if g.estrellas_promedio is not None else None,
             "cantidad_resenas": g.cantidad_resenas,
+            "ultimo_comentario": (g.ultimo_comentario or "")[:120] or None,
             "distancia_m": round(distancia), "lugares_libres": libres,
             "precio_desde": precios[g.id], "precio_unidad": UNIDAD[modalidad],
         })

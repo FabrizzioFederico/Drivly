@@ -56,6 +56,7 @@ import com.drivly.app.ui.playero.PlayeroScreen
 import com.drivly.app.ui.reservar.ReservarScreen
 import com.drivly.app.ui.reservas.MisReservasScreen
 import com.drivly.app.ui.theme.DrivlyTheme
+import com.drivly.app.ui.navegacion.NavegacionScreen
 import com.drivly.app.ui.ticket.TicketScreen
 import kotlinx.coroutines.flow.StateFlow
 import java.time.OffsetDateTime
@@ -68,6 +69,7 @@ private object Rutas {
     const val PAGO = "pago/{reservaId}?estado={estado}"
     const val PAGO_DEUDA = "pago-deuda/{reservaId}?estado={estado}"
     const val TICKET = "ticket/{reservaId}"
+    const val NAVEGAR = "navegar?lat={lat}&lng={lng}&nombre={nombre}"
     const val PLAYERO = "playero"
 
     fun reservar(garajeId: String, nombre: String, direccion: String, inicio: OffsetDateTime, fin: OffsetDateTime,
@@ -79,6 +81,7 @@ private object Rutas {
     fun pago(reservaId: String, estado: String?) = "pago/$reservaId?estado=${Uri.encode(estado.orEmpty())}"
     fun pagoDeuda(reservaId: String, estado: String?) = "pago-deuda/$reservaId?estado=${Uri.encode(estado.orEmpty())}"
     fun ticket(reservaId: String) = "ticket/$reservaId"
+    fun navegar(lat: String, lng: String, nombre: String) = "navegar?lat=$lat&lng=$lng&nombre=${Uri.encode(nombre)}"
 }
 
 private val PESTANIAS = listOf(
@@ -219,9 +222,19 @@ private fun AppLogueada(deepLinks: StateFlow<Uri?>, alConsumirDeepLink: () -> Un
                     alVolver = { nav.popBackStack() },
                 )
             }
+            // "Cómo llegar" dentro de la app: navegación giro a giro hasta el garaje
+            composable(Rutas.NAVEGAR) { e ->
+                NavegacionScreen(
+                    destinoLat = e.arguments?.getString("lat")?.toDoubleOrNull() ?: 0.0,
+                    destinoLng = e.arguments?.getString("lng")?.toDoubleOrNull() ?: 0.0,
+                    nombre = e.arguments?.getString("nombre").orEmpty().ifBlank { "el garaje" },
+                    alSalir = { nav.popBackStack() },
+                )
+            }
             composable(Rutas.TICKET) { e ->
                 TicketScreen(
                     reservaId = e.arguments!!.getString("reservaId")!!,
+                    alComoLlegar = { g -> nav.navigate(Rutas.navegar(g.lat, g.lng, g.nombre)) },
                     alVolver = { aviso ->
                         if (aviso != null) {
                             // Cancelada: se vuelve a Buscar con el aviso del reembolso

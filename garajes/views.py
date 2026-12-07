@@ -5,7 +5,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Case, Count, IntegerField, Value, When
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -194,13 +194,19 @@ class GarajeViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["get"])
     def resenas(self, request, pk=None):
         """
-        GET /api/garajes/{id}/resenas/ — las reseñas, de la más nueva a la más vieja, con el promedio y cuántas hay
-        de cada cantidad de estrellas. La ve cualquier usuario (el conductor antes de reservar, el admin en el panel).
+        GET /api/garajes/{id}/resenas/?orden= — las reseñas con el promedio y cuántas hay de cada cantidad de estrellas.
+        La ve cualquier usuario (el conductor antes de reservar, el admin en el panel).
+          orden=recientes (por defecto): de la más nueva a la más vieja.
+          orden=relevantes: primero las que tienen comentario escrito (las que sólo tienen estrellas dicen poco),
+          y dentro de cada grupo, las más nuevas.
         """
         garaje = self.get_object()
         resenas = garaje.resenas.select_related("conductor")
         promedio, cantidad = calificacion(garaje)
-        por_estrellas = dict(resenas.values_list("estrellas").annotate(n=Count("id")))
+        por_estrellas = dict(resenas.order_by().values_list("estrellas").annotate(n=Count("id")))
+        if request.query_params.get("orden") == "relevantes":
+            sin_texto = Case(When(comentario="", then=Value(1)), default=Value(0), output_field=IntegerField())
+            resenas = resenas.order_by(sin_texto, "-creada_en")
         pagina = self.paginate_queryset(resenas)
         datos = ResenaSerializer(pagina if pagina is not None else resenas, many=True).data
         resumen = {"estrellas": promedio, "cantidad": cantidad,
