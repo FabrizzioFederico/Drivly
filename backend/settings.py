@@ -192,6 +192,8 @@ DRIVLY_RADIO_CERCANOS_M = env.int("RADIO_CERCANOS_M", default=1000)  # alternati
 # Búsqueda del conductor: toda CABA. La ciudad mide unos 20 km de punta a punta, así que con 25 km desde cualquier
 # punto de la ciudad entran todos los garajes. Las alternativas a un garaje lleno siguen siendo las cercanas (1 km).
 DRIVLY_RADIO_BUSQUEDA_M = env.int("RADIO_BUSQUEDA_M", default=25000)
+# Precios de referencia de CABA (garajes/precios_caba.py): 1.0 = relevamiento de nov. 2026; subirlo con la inflación
+DRIVLY_AJUSTE_PRECIOS_CABA = env.float("AJUSTE_PRECIOS_CABA", default=1.0)
 # Un vehículo EN_CURSO pasado su fin (overstay activo) se proyecta ocupando hasta ahora + este margen
 DRIVLY_OVERSTAY_PROYECCION = timedelta(minutes=env.int("OVERSTAY_PROYECCION_MIN", default=60))
 # Overstay impago (regla 4): desde cuándo la deuda sigue a la patente, cuándo es incobrable y cuándo se recuerda

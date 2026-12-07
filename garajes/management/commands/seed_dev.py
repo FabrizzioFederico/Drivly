@@ -69,38 +69,35 @@ GARAJES = [
     },
 ]
 
-# Tarifas por garaje (nombre → lista de tarifas)
+# Tarifas por garaje (nombre → lista de tarifas), con los precios relevados en garajes de CABA (nov. 2026):
+# primera hora completa, después cada 5 min, estadías de 12 y 24 h. Moto ~45 % y camioneta ~25 % más que un auto.
+def _hora(categoria, primera, cada_5, tope_12h, tope_24h):
+    return {"categoria": categoria, "modalidad": "HORA", "precio_primera_hora": Decimal(primera),
+            "precio_fraccion": Decimal(cada_5), "fraccion_min": 5, "minimo_fracciones": 12,
+            "tope_12h": Decimal(tope_12h), "tope_24h": Decimal(tope_24h)}
+
+
+def _tarifas(primera, cada_5, tope_12h, tope_24h, mensual):
+    moto = lambda v, f=Decimal("0.45"): (Decimal(v) * f).quantize(Decimal("100"))
+    camioneta = lambda v: (Decimal(v) * Decimal("1.25")).quantize(Decimal("100"))
+    return [
+        _hora("AUTO", primera, cada_5, tope_12h, tope_24h),
+        _hora("MOTO", moto(primera), moto(cada_5, Decimal("0.5")).quantize(Decimal("10")) or 300, moto(tope_12h),
+              moto(tope_24h)),
+        _hora("CAMIONETA", camioneta(primera), (Decimal(cada_5) * Decimal("1.25")).quantize(Decimal("10")),
+              camioneta(tope_12h), camioneta(tope_24h)),
+        {"categoria": "AUTO", "modalidad": "SEMANAL", "precio_periodo": Decimal(mensual * 30 // 100 // 100 * 100)},
+        {"categoria": "AUTO", "modalidad": "MENSUAL", "precio_periodo": Decimal(mensual)},
+        {"categoria": "AUTO", "modalidad": "ANUAL", "precio_periodo": Decimal(mensual * 10)},
+        {"categoria": "MOTO", "modalidad": "MENSUAL", "precio_periodo": moto(mensual)},
+    ]
+
+
 TARIFAS = {
-    "Garage Plaza Serrano": [
-        {"categoria": "AUTO",      "modalidad": "HORA",    "precio_fraccion": Decimal("320"), "fraccion_min": 15, "minimo_fracciones": 4},
-        {"categoria": "MOTO",      "modalidad": "HORA",    "precio_fraccion": Decimal("160"), "fraccion_min": 15, "minimo_fracciones": 2},
-        {"categoria": "CAMIONETA", "modalidad": "HORA",    "precio_fraccion": Decimal("450"), "fraccion_min": 15, "minimo_fracciones": 4},
-        {"categoria": "AUTO",      "modalidad": "SEMANAL", "precio_periodo": Decimal("42000")},
-        {"categoria": "AUTO",      "modalidad": "MENSUAL", "precio_periodo": Decimal("150000")},
-        {"categoria": "AUTO",      "modalidad": "ANUAL",   "precio_periodo": Decimal("1550000")},
-        {"categoria": "MOTO",      "modalidad": "MENSUAL", "precio_periodo": Decimal("70000")},
-        {"categoria": "CAMIONETA", "modalidad": "MENSUAL", "precio_periodo": Decimal("210000")},
-    ],
-    "Estacionamiento Gurruchaga": [
-        {"categoria": "AUTO",      "modalidad": "HORA",    "precio_fraccion": Decimal("280"), "fraccion_min": 15, "minimo_fracciones": 1},
-        {"categoria": "MOTO",      "modalidad": "HORA",    "precio_fraccion": Decimal("140"), "fraccion_min": 15, "minimo_fracciones": 1},
-        {"categoria": "CAMIONETA", "modalidad": "HORA",    "precio_fraccion": Decimal("400"), "fraccion_min": 15, "minimo_fracciones": 1},
-        {"categoria": "AUTO",      "modalidad": "MENSUAL", "precio_periodo": Decimal("135000")},
-        {"categoria": "MOTO",      "modalidad": "MENSUAL", "precio_periodo": Decimal("60000")},
-    ],
-    "Parking Armenia": [
-        {"categoria": "AUTO",      "modalidad": "HORA",    "precio_fraccion": Decimal("300"), "fraccion_min": 15, "minimo_fracciones": 1},
-        {"categoria": "MOTO",      "modalidad": "HORA",    "precio_fraccion": Decimal("150"), "fraccion_min": 15, "minimo_fracciones": 1},
-        {"categoria": "CAMIONETA", "modalidad": "HORA",    "precio_fraccion": Decimal("420"), "fraccion_min": 15, "minimo_fracciones": 1},
-    ],
-    "Cochera Thames": [
-        {"categoria": "AUTO",      "modalidad": "HORA",    "precio_fraccion": Decimal("340"), "fraccion_min": 15, "minimo_fracciones": 1},
-        {"categoria": "MOTO",      "modalidad": "HORA",    "precio_fraccion": Decimal("170"), "fraccion_min": 15, "minimo_fracciones": 1},
-        {"categoria": "CAMIONETA", "modalidad": "HORA",    "precio_fraccion": Decimal("470"), "fraccion_min": 15, "minimo_fracciones": 1},
-        {"categoria": "AUTO",      "modalidad": "SEMANAL", "precio_periodo": Decimal("45000")},
-        {"categoria": "AUTO",      "modalidad": "MENSUAL", "precio_periodo": Decimal("160000")},
-        {"categoria": "AUTO",      "modalidad": "ANUAL",   "precio_periodo": Decimal("1600000")},
-    ],
+    "Garage Plaza Serrano": _tarifas(8500, 700, 34000, 42500, 220500),
+    "Estacionamiento Gurruchaga": _tarifas(7000, 580, 21000, 28000, 180000),
+    "Parking Armenia": _tarifas(9000, 750, 36000, 45000, 210000),
+    "Cochera Thames": _tarifas(8000, 680, 27000, 36000, 200000),
 }
 
 

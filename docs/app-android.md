@@ -58,7 +58,7 @@ Para "Ingresar con Google" hay que crear además un **client ID de tipo Android*
 | GET | `garajes/disponibles/?lat&lng&radio&inicio&fin&modalidad` | Búsqueda en **toda CABA** (25 km, `RADIO_BUSQUEDA_M`; el servidor nunca busca en menos), ordenada por distancia (sólo garajes que pueden cobrar). `foto` es la ruta de la foto del frente (`/api/media/...`) o `null`; también viene en `garaje_detalle` de la reserva |
 | GET | `garajes/{id}/cercanos/?inicio&fin&modalidad` | Alternativas si el garaje está lleno |
 | GET | `lugares/` | "Explorá la ciudad": `[{ id, nombre, barrio, categoria, lat, lng }]` (Obelisco, La Bombonera…). Al tocar uno, la app busca `garajes/disponibles/` con la lat/lng del lugar y lo marca en el mapa. Se editan en el admin de Django (Lugares destacados) |
-| GET | `reservas/cotizar/?garaje&vehiculo&modalidad&inicio&fin` | Precio estimado sin retener el lugar (`total`, `fracciones`, `precio_fraccion`, `precio_primera_hora`; `tope_aplicado` = `12h`/`24h` si se cobró la estadía, con `sin_tope`) |
+| GET | `reservas/cotizar/?garaje&vehiculo&modalidad&inicio&fin` | Precio estimado sin retener el lugar (`total`, `fracciones`, `precio_fraccion`, `precio_primera_hora`; `tope_aplicado` = `12h`/`24h` si se cobró la estadía, con `sin_tope`; `recargo_pico` = `{porcentaje, desde, hasta}` si la reserva empieza en el horario pico del garaje, ya sumado al total) |
 | POST | `reservas/hold/` | `{ garaje, vehiculo, modalidad, inicio, fin? }` → retiene el lugar 5 min |
 | POST | `reservas/{id}/pagar/` | `{ "canal": "app" }` → `{ init_point }` |
 | GET | `reservas/{id}/` | Estado de la reserva (`HOLD`, `CONFIRMADA`, …) y `cancelable_hasta` |
@@ -158,6 +158,19 @@ El backend manda: reserva confirmada, recordatorio 30 min antes del inicio, avis
 "¿Cómo te fue?" entre 30 min y 6 h después de salir (si no calificó), deuda saldada,
 reembolso y los recordatorios de deuda. Necesita `FCM_PROJECT_ID` y `FCM_CREDENCIALES` (JSON de la cuenta de servicio)
 en el `.env`. Los comprobantes de pago, deuda y reembolso salen además por email.
+
+## Precios de CABA y horario pico
+
+Un garaje no puede cargar un precio loco: `garajes/precios_caba.py` tiene los rangos que acepta Drivly, sacados del
+relevamiento con fotos de noviembre de 2026 (hora de auto $4.000–$15.000, cada 5 min $300–$1.500, estadía de 12 h
+$12.000–$60.000, de 24 h $16.000–$75.000, abono mensual $100.000–$400.000; la moto paga entre 30 % y 80 % de eso y la
+camioneta hasta 50 % más). Fuera de rango, la API responde 400 con el motivo y el panel no deja guardar.
+`GET precios-referencia/` devuelve los rangos. Con la inflación se actualizan con `AJUSTE_PRECIOS_CABA` (1.25 = 25 % más),
+sin tocar código. `python manage.py revisar_precios` lista las tarifas ya cargadas que quedaron afuera.
+
+Horario pico: cada garaje puede cobrar hasta un 20 % más en una franja (ej. la noche de 19 a 6 h, como Paseo La Plaza
+que cobra 8 % más). Se aplica a las reservas por hora que empiezan en esa franja; la búsqueda y la cotización ya lo
+incluyen y la app lo explica debajo del total.
 
 ## Cómo llegar (navegación dentro de la app)
 

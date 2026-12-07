@@ -399,6 +399,15 @@ def _ocupacion(garaje):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+def precios_referencia(request):
+    """GET /api/precios-referencia/ — rangos de precio de CABA que acepta Drivly (ver garajes/precios_caba.py)."""
+    from .precios_caba import referencia
+
+    return Response(referencia())
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
 def lugares_destacados(request):
     """GET /api/lugares/ — "Explorá la ciudad": los lugares activos, en el orden elegido en el admin."""
     return Response(LugarDestacadoSerializer(LugarDestacado.objects.filter(activo=True), many=True).data)

@@ -156,7 +156,7 @@ def test_desactivar_oculta_al_conductor(admin_garaje, conductor, garaje, cliente
 
 def test_tarifa_api(admin_garaje, otro_admin, garaje, cliente):
     hora = {"garaje": str(garaje.id), "categoria": "AUTO", "modalidad": "HORA",
-            "precio_fraccion": "1000", "fraccion_min": 15, "minimo_fracciones": 1}
+            "precio_fraccion": "2000", "fraccion_min": 15, "minimo_fracciones": 4}
     assert cliente(admin_garaje).post("/api/tarifas/", hora, format="json").status_code == 201
     # duplicada
     assert cliente(admin_garaje).post("/api/tarifas/", hora, format="json").status_code == 400
@@ -226,7 +226,7 @@ def test_conductor_con_reserva_activa_no_pasa_a_playero(admin_garaje, garaje, cl
 def test_tarifas_del_garaje_se_leen_y_reemplazan(admin_garaje, garaje, cliente):
     c = cliente(admin_garaje)
     url = f"/api/garajes/{garaje.id}/tarifas/"
-    hora = {"categoria": "AUTO", "modalidad": "HORA", "precio_fraccion": 320, "fraccion_min": 15,
+    hora = {"categoria": "AUTO", "modalidad": "HORA", "precio_fraccion": 2000, "fraccion_min": 15,
             "minimo_fracciones": 4, "precio_periodo": None}
     mensual = {"categoria": "AUTO", "modalidad": "MENSUAL", "precio_fraccion": None, "fraccion_min": None,
                "minimo_fracciones": None, "precio_periodo": 150000}

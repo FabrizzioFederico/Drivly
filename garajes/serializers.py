@@ -72,7 +72,8 @@ class GarajeSerializer(_ConCalificacion, serializers.ModelSerializer):
         fields = [
             "id", "nombre", "cuit", "direccion", "lat", "lng",
             "capacidad", "cupo_abonos", "tolerancia_min", "salida_estimada_default_min",
-            "recargo_overstay", "foto", "estrellas", "cantidad_resenas", "activo", "tarifas", "creado_en",
+            "recargo_overstay", "recargo_pico", "pico_desde", "pico_hasta",
+            "foto", "estrellas", "cantidad_resenas", "activo", "tarifas", "creado_en",
         ]
         read_only_fields = ["id", "activo", "tarifas", "creado_en"]
 

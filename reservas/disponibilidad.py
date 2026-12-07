@@ -1,4 +1,5 @@
 """Búsqueda de garajes con lugar (regla 6: si un garaje está lleno, se ofrecen los cercanos)."""
+from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -40,8 +41,9 @@ def garajes_con_disponibilidad(lat, lng, ini, fin, modalidad=Modalidad.HORA, rad
     if modalidad == Modalidad.HORA:
         # El "desde" es lo que cuesta una hora (primera hora o fracciones mínimas), no el precio de una fracción
         precios = {}
-        for t in tarifas:
-            precios[t.garaje_id] = min(precios.get(t.garaje_id, t.precio_hora), t.precio_hora)
+        for t in tarifas.select_related("garaje"):
+            hora = t.cotizar(ini, ini + timedelta(hours=1))  # con el recargo si a esa hora es horario pico
+            precios[t.garaje_id] = min(precios.get(t.garaje_id, hora), hora)
     else:
         precios = dict(tarifas.values_list("garaje_id").annotate(p=Min("precio_periodo")))
     candidatos = que_pueden_cobrar(Garaje.objects.filter(

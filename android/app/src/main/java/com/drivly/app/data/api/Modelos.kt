@@ -276,7 +276,12 @@ data class Cotizacion(
     /** "12h" o "24h" si se cobró la estadía (más barata que las fracciones); `sinTope` es lo que habría salido. */
     @SerialName("tope_aplicado") val topeAplicado: String? = null,
     @SerialName("sin_tope") val sinTope: String? = null,
+    /** El garaje cobra más en su horario pico y la reserva empieza en esa franja (ya está sumado al total). */
+    @SerialName("recargo_pico") val recargoPico: RecargoPico? = null,
 )
+
+@Serializable
+data class RecargoPico(val porcentaje: Int, val desde: String, val hasta: String)
 
 @Serializable
 data class Deuda(

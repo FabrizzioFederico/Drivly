@@ -234,16 +234,35 @@ const COLUMNAS_HORA = [
   { k: 'tope_24h', titulo: 'Estadía 24 h' },
 ];
 
-/** Errores que se ven antes de guardar: la estadía no puede ser más barata que lo anterior. */
-function erroresHora(h) {
+/** "$4.000 – $15.000": el rango de CABA para ese precio. */
+const textoRango = ([min, max]) => `${ars(min)} – ${ars(max)}`;
+
+/** Error si el monto no es un precio de CABA (backend: garajes/precios_caba.py). Vacío no se controla. */
+function fueraDeRango(valor, rango) {
+  if (!rango || valor === '' || valor == null || Number(valor) <= 0) return null;
+  return Number(valor) < rango[0] || Number(valor) > rango[1] ? `En CABA: ${textoRango(rango)}` : null;
+}
+
+/** Errores que se ven antes de guardar: precios fuera de CABA y estadías más baratas que lo anterior. */
+function erroresHora(h, ref) {
   const e = {};
+  const r = ref?.rangos?.[h.categoria];
+  if (r && Number(h.primera_hora) > 0) {
+    COLUMNAS_HORA.forEach((col) => { const m = fueraDeRango(h[col.k], r[col.k]); if (m) e[col.k] = m; });
+  }
   if (h.tope_12h !== '' && Number(h.tope_12h) < Number(h.primera_hora)) e.tope_12h = 'Menor que la primera hora';
   const piso = h.tope_12h !== '' ? Number(h.tope_12h) : Number(h.primera_hora);
   if (h.tope_24h !== '' && Number(h.tope_24h) < piso) e.tope_24h = h.tope_12h !== '' ? 'Menor que la de 12 h' : 'Menor que la primera hora';
   return e;
 }
 
-function TablaHora({ tarifas, base, setHora, movil }) {
+/** Debajo de cada monto: el error, o el rango de CABA como referencia. */
+function AyudaRango({ error, rango }) {
+  if (error) return <FormHelperText error>{error}</FormHelperText>;
+  return rango ? <FormHelperText sx={{ color: 'text.disabled' }}>CABA: {textoRango(rango)}</FormHelperText> : null;
+}
+
+function TablaHora({ tarifas, base, setHora, movil, referencia: ref }) {
   const cambio = (i, k) => tarifas.hora[i][k] !== base.hora[i][k];
   const campo = (t, i, col, errs) => (
     <>
@@ -251,12 +270,12 @@ function TablaHora({ tarifas, base, setHora, movil }) {
         etiqueta={`${col.titulo} ${CATEGORIA_LABEL[t.categoria]}`} value={t[col.k]} placeholder={col.obligatorio ? undefined : 'Sin tope'}
         onChange={(v) => setHora(i, col.k, col.obligatorio && v === '' ? 0 : v)}
       />
-      {errs[col.k] && <FormHelperText error>{errs[col.k]}</FormHelperText>}
+      <AyudaRango error={errs[col.k]} rango={ref?.rangos?.[t.categoria]?.[col.k]} />
     </>
   );
   if (movil) {
     return tarifas.hora.map((t, i) => {
-      const errs = erroresHora(t);
+      const errs = erroresHora(t, ref);
       return (
         <TarjetaCategoria key={t.categoria} titulo={CATEGORIA_LABEL[t.categoria]}>
           {COLUMNAS_HORA.map((col) => (
@@ -272,7 +291,7 @@ function TablaHora({ tarifas, base, setHora, movil }) {
         <TableHead><TableRow><TableCell>Categoría</TableCell>{COLUMNAS_HORA.map((col) => <TableCell key={col.k}>{col.titulo}</TableCell>)}</TableRow></TableHead>
         <TableBody>
           {tarifas.hora.map((t, i) => {
-            const errs = erroresHora(t);
+            const errs = erroresHora(t, ref);
             return (
               <FilaCategoria key={t.categoria} titulo={CATEGORIA_LABEL[t.categoria]} modificado={COLUMNAS_HORA.some((col) => cambio(i, col.k))}>
                 {COLUMNAS_HORA.map((col) => <TableCell key={col.k} sx={{ py: 1, px: 0.5, verticalAlign: 'top' }}>{campo(t, i, col, errs)}</TableCell>)}
@@ -285,9 +304,14 @@ function TablaHora({ tarifas, base, setHora, movil }) {
   );
 }
 
-function TablaAbonos({ tarifas, base, setAbono, movil }) {
+function TablaAbonos({ tarifas, base, setAbono, movil, referencia: ref }) {
   const cambio = (c, m) => tarifas.abonos[c][m] !== base.abonos[c][m];
-  const campo = (c, m) => <CampoMonto etiqueta={`Abono ${m.toLowerCase()} ${CATEGORIA_LABEL[c]}`} placeholder="No ofrecido" value={tarifas.abonos[c][m]} onChange={(v) => setAbono(c, m, v)} />;
+  const campo = (c, m) => (
+    <>
+      <CampoMonto etiqueta={`Abono ${m.toLowerCase()} ${CATEGORIA_LABEL[c]}`} placeholder="No ofrecido" value={tarifas.abonos[c][m]} onChange={(v) => setAbono(c, m, v)} />
+      <AyudaRango error={fueraDeRango(tarifas.abonos[c][m], ref?.rangos?.[c]?.[m])} rango={ref?.rangos?.[c]?.[m]} />
+    </>
+  );
   if (movil) {
     return CATEGORIAS.map((c) => (
       <TarjetaCategoria key={c} titulo={CATEGORIA_LABEL[c]}>
@@ -302,7 +326,7 @@ function TablaAbonos({ tarifas, base, setAbono, movil }) {
         <TableBody>
           {CATEGORIAS.map((c) => (
             <FilaCategoria key={c} titulo={CATEGORIA_LABEL[c]} modificado={ABONOS.some((m) => cambio(c, m))}>
-              {ABONOS.map((m) => <TableCell key={m} sx={{ py: 1, px: 0.5 }}>{campo(c, m)}</TableCell>)}
+              {ABONOS.map((m) => <TableCell key={m} sx={{ py: 1, px: 0.5, verticalAlign: 'top' }}>{campo(c, m)}</TableCell>)}
             </FilaCategoria>
           ))}
         </TableBody>
@@ -344,14 +368,20 @@ export default function TarifasPanel({ garajeId }) {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState(null);
   const [errores, setErrores] = useState({});
+  const [ref, setRef] = useState(null); // rangos de precio de CABA
 
   const load = () => Promise.all([garajesService.get(garajeId), garajesService.getTarifas(garajeId)])
     .then(([g, t]) => {
-      const c = { capacidad: g.capacidad, cupo_abonos: g.cupo_abonos, salida_estimada_default_min: g.salida_estimada_default_min, tolerancia_min: g.tolerancia_min, recargo_overstay: Number(g.recargo_overstay) };
+      const c = {
+        capacidad: g.capacidad, cupo_abonos: g.cupo_abonos, salida_estimada_default_min: g.salida_estimada_default_min, tolerancia_min: g.tolerancia_min, recargo_overstay: Number(g.recargo_overstay),
+        recargo_pico: Number(g.recargo_pico ?? 0), pico_desde: g.pico_desde?.slice(0, 5) ?? '', pico_hasta: g.pico_hasta?.slice(0, 5) ?? '',
+      };
       const f = desdeFilas(t);
       setGaraje(g); setConfig(c); setTarifas(f); setBase({ config: c, tarifas: f }); setMsg(null); setErrores({});
       // Un fallo de las métricas no impide editar capacidad y tarifas
       garajesService.metricas(garajeId).then(setMetricas).catch(() => setMetricas({}));
+      // Sin los rangos igual se puede editar: el backend los controla al guardar
+      garajesService.preciosReferencia().then(setRef).catch(() => setRef(null));
     })
     .catch((e) => setMsg({ ok: false, text: e.message }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -364,7 +394,8 @@ export default function TarifasPanel({ garajeId }) {
   const guardar = async () => {
     setSaving(true); setMsg(null); setErrores({});
     try {
-      await Promise.all([garajesService.updateConfiguracion(garajeId, config), garajesService.updateTarifas(garajeId, aFilas(tarifas))]);
+      const body = { ...config, pico_desde: config.pico_desde || null, pico_hasta: config.pico_hasta || null };
+      await Promise.all([garajesService.updateConfiguracion(garajeId, body), garajesService.updateTarifas(garajeId, aFilas(tarifas))]);
       setBase({ config, tarifas });
       setMsg({ ok: true, text: 'Cambios guardados. Aplican a reservas nuevas.' });
     } catch (e) { setErrores(e.fields ?? {}); setMsg({ ok: false, text: e.message }); } finally { setSaving(false); }
@@ -378,8 +409,15 @@ export default function TarifasPanel({ garajeId }) {
   const cambio = (k) => config[k] !== base.config[k];
   const error = (k) => errores[k]?.[0];
   const hayCambios = !iguales({ config, tarifas }, base);
-  const horaInvalida = tarifas.hora.some((h) => Object.keys(erroresHora(h)).length > 0);
-  const acciones = <Acciones hayCambios={hayCambios} saving={saving} invalido={config.cupo_abonos > config.capacidad || horaInvalida} onDescartar={load} onGuardar={guardar} />;
+  const horaInvalida = tarifas.hora.some((h) => Object.keys(erroresHora(h, ref)).length > 0);
+  const abonoInvalido = CATEGORIAS.some((c) => ABONOS.some((m) => fueraDeRango(tarifas.abonos[c][m], ref?.rangos?.[c]?.[m])));
+  const picoPct = Math.round(config.recargo_pico * 100);
+  const picoMax = Math.round((ref?.recargo_pico_max ?? 0.2) * 100);
+  const errorPico = picoPct < 0 || picoPct > picoMax ? `Entre 0 y ${picoMax} %`
+    : picoPct > 0 && (!config.pico_desde || !config.pico_hasta) ? 'Indicá desde y hasta qué hora'
+      : picoPct > 0 && config.pico_desde === config.pico_hasta ? 'Desde y hasta no pueden ser iguales' : null;
+  const invalido = config.cupo_abonos > config.capacidad || horaInvalida || abonoInvalido || Boolean(errorPico);
+  const acciones = <Acciones hayCambios={hayCambios} saving={saving} invalido={invalido} onDescartar={load} onGuardar={guardar} />;
 
   return (
     <>
@@ -426,6 +464,32 @@ export default function TarifasPanel({ garajeId }) {
                 slotProps={{ htmlInput: { min: 0, step: 5, 'aria-label': 'Recargo' }, input: { endAdornment: <InputAdornment position="end">%</InputAdornment> } }} />
             </Box>
           </Box>
+          <Divider />
+          <Box>
+            <Typography variant="h3">Horario pico</Typography>
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+              Las reservas por hora que empiezan en esta franja cuestan un poco más (en CABA, la noche suele ser un 8 % más cara). 0 % = sin recargo.
+            </Typography>
+          </Box>
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 2 }}>
+            <Box>
+              <Etiqueta modificado={cambio('recargo_pico')}>Recargo</Etiqueta>
+              <TextField type="number" size="small" fullWidth value={picoPct} onChange={(e) => set('recargo_pico', Number(e.target.value) / 100)}
+                error={Boolean(errorPico || error('recargo_pico'))} helperText={errorPico ?? error('recargo_pico') ?? `Hasta ${picoMax} %`}
+                slotProps={{ htmlInput: { min: 0, max: picoMax, step: 1, 'aria-label': 'Recargo del horario pico' }, input: { endAdornment: <InputAdornment position="end">%</InputAdornment> } }} />
+            </Box>
+            <Box>
+              <Etiqueta modificado={cambio('pico_desde')}>Desde</Etiqueta>
+              <TextField type="time" size="small" fullWidth value={config.pico_desde} onChange={(e) => set('pico_desde', e.target.value)} disabled={picoPct === 0}
+                error={Boolean(error('pico_desde'))} helperText={error('pico_desde')} slotProps={{ htmlInput: { 'aria-label': 'Horario pico desde' } }} />
+            </Box>
+            <Box>
+              <Etiqueta modificado={cambio('pico_hasta')}>Hasta</Etiqueta>
+              <TextField type="time" size="small" fullWidth value={config.pico_hasta} onChange={(e) => set('pico_hasta', e.target.value)} disabled={picoPct === 0}
+                error={Boolean(error('pico_hasta'))} helperText={error('pico_hasta') ?? (config.pico_hasta && config.pico_hasta < config.pico_desde ? 'Del día siguiente' : undefined)}
+                slotProps={{ htmlInput: { 'aria-label': 'Horario pico hasta' } }} />
+            </Box>
+          </Box>
           <Stack direction="row" spacing={1.5} sx={{ p: 1.5, borderRadius: 1, bgcolor: 'var(--accent-soft)', borderLeft: '3px solid var(--accent)' }}>
             <InfoOutlined fontSize="small" sx={{ color: 'var(--accent)' }} />
             <Typography variant="body2">Los cambios aplican a reservas nuevas. Las reservas y abonos vigentes se respetan.</Typography>
@@ -433,13 +497,12 @@ export default function TarifasPanel({ garajeId }) {
         </Seccion>
 
         <Stack spacing={3} sx={{ minWidth: 0 }}>
-          <Seccion titulo="Tarifas por hora" detalle="La primera hora se cobra completa y después por fracción de 5 min. La estadía es lo máximo que se cobra: vacía, no hay tope.">
-
-            <TablaHora tarifas={tarifas} base={base.tarifas} setHora={setHora} movil={movil} />
+          <Seccion titulo="Tarifas por hora" detalle={`La primera hora se cobra completa y después por fracción de 5 min. La estadía es lo máximo que se cobra: vacía, no hay tope.${ref ? ` Los precios tienen que estar dentro de lo que se cobra en CABA (${ref.relevamiento}).` : ''}`}>
+            <TablaHora tarifas={tarifas} base={base.tarifas} setHora={setHora} movil={movil} referencia={ref} />
           </Seccion>
 
           <Seccion titulo="Abonos" detalle="Precio por período completo. Dejalo vacío si no ofrecés esa opción.">
-            <TablaAbonos tarifas={tarifas} base={base.tarifas} setAbono={setAbono} movil={movil} />
+            <TablaAbonos tarifas={tarifas} base={base.tarifas} setAbono={setAbono} movil={movil} referencia={ref} />
           </Seccion>
 
           {auto && Number(auto.primera_hora) > 0 && (
@@ -450,6 +513,9 @@ export default function TarifasPanel({ garajeId }) {
                   const conTope = precio < Number(auto.primera_hora) + Math.max(0, Math.ceil((min - 60) / FRACCION)) * Number(auto.cada_5);
                   return <FilaPrevia key={min} texto={`Auto · ${texto}${conTope ? ' (estadía)' : ''}`} valor={ars(precio)} />;
                 })}
+                {picoPct > 0 && config.pico_desde && config.pico_hasta && (
+                  <FilaPrevia texto={`Auto · 1 h en horario pico (${config.pico_desde} a ${config.pico_hasta}, +${picoPct} %)`} valor={ars(Math.round(precioPorMinutos(auto, 60) * (1 + config.recargo_pico)))} />
+                )}
                 <FilaPrevia texto={`Overstay 30 min = 6 × ${ars(auto.cada_5)} + ${recargoPct} %`} valor={ars(Math.round(6 * auto.cada_5 * (1 + config.recargo_overstay)))} color="var(--danger)" />
                 {tarifas.abonos.AUTO.MENSUAL !== '' && <FilaPrevia texto="Auto · abono mensual" valor={ars(tarifas.abonos.AUTO.MENSUAL)} />}
               </Stack>

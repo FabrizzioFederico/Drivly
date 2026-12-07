@@ -37,6 +37,15 @@ export const garajesService = {
    * { capacidad, cupo_abonos, salida_estimada_default_min, tolerancia_min, recargo_overstay }
    * Una sola capacidad compartida por app y presenciales; cupo_abonos es un máximo dentro de ella.
    */
+  /**
+   * GET /precios-referencia/ -> { relevamiento, recargo_pico_max, rangos: { AUTO: { primera_hora: [min, max], ... } } }
+   * Los precios que acepta Drivly en CABA. Con mocks no hay rangos (null).
+   */
+  async preciosReferencia() {
+    if (USE_MOCKS) return null;
+    return (await client.get('/precios-referencia/')).data;
+  },
+
   async updateConfiguracion(id, body) {
     if (USE_MOCKS) return mocks.updateConfiguracion(id, body);
     return (await client.patch(`/garajes/${id}/`, body)).data;

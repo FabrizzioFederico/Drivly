@@ -453,8 +453,15 @@ private fun ResumenHold(reserva: Reserva, alVencer: () -> Unit) {
     }
 }
 
-/** Cómo se llegó al total: estadía, primera hora + fracciones, o sólo fracciones (tarifas viejas). */
+/** Cómo se llegó al total, y el recargo si la reserva empieza en el horario pico del garaje. */
 internal fun detallePrecio(c: Cotizacion): String? {
+    val base = detalleBase(c)
+    val pico = c.recargoPico?.let { "Horario pico (${it.desde} a ${it.hasta}): +${it.porcentaje} %" }
+    return listOfNotNull(base, pico).joinToString("\n").ifEmpty { null }
+}
+
+/** Estadía, primera hora + fracciones, o sólo fracciones (tarifas viejas). */
+private fun detalleBase(c: Cotizacion): String? {
     val fracciones = c.fracciones ?: return null
     val precioFraccion = c.precioFraccion ?: return null
     val minutos = c.fraccionMin ?: return null

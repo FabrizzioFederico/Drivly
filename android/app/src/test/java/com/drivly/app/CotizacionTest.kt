@@ -30,4 +30,12 @@ class CotizacionTest {
         val c = cotizacion("""{"total":"4000.00","fracciones":4,"fraccion_min":15,"precio_fraccion":"1000.00"}""")
         assertTrue(detallePrecio(c)!!.startsWith("4 ×"))
     }
+
+    @Test
+    fun `avisa el recargo del horario pico`() {
+        val c = cotizacion("""{"total":"9180.00","fracciones":12,"fraccion_min":5,"precio_fraccion":"700.00",
+            "precio_primera_hora":"8500.00","recargo_pico":{"porcentaje":8,"desde":"19:00","hasta":"06:00"}}""")
+        val texto = detallePrecio(c)!!
+        assertTrue(texto, texto.endsWith("Horario pico (19:00 a 06:00): +8 %") && texto.startsWith("Primera hora"))
+    }
 }

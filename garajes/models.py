@@ -6,6 +6,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
 from django.db.models import F, Q
 
 from vehiculos.models import Categoria
@@ -67,6 +68,12 @@ class Garaje(models.Model):
         max_digits=4, decimal_places=2, default=Decimal("0.50"),
         help_text="0.50 = 50 % de recargo sobre la fracción de overstay.",
     )
+    # Horario pico (ej. la noche de 19 a 6 h): las reservas por hora que empiezan en esa franja cuestan
+    # `recargo_pico` más (0.08 = 8 %, como Paseo La Plaza). Tope: precios_caba.RECARGO_PICO_MAX.
+    recargo_pico = models.DecimalField(max_digits=4, decimal_places=2, default=Decimal("0"),
+                                       help_text="0.08 = 8 % más en el horario pico.")
+    pico_desde = models.TimeField(null=True, blank=True)
+    pico_hasta = models.TimeField(null=True, blank=True, help_text="Si es menor que «desde», cruza la medianoche.")
     # Foto del frente o de la entrada: el conductor la ve al elegir dónde estacionar (1280x720 JPEG)
     foto = models.ImageField(upload_to=ruta_foto_garaje, blank=True, default="")
     activo = models.BooleanField(default=True)
@@ -78,6 +85,7 @@ class Garaje(models.Model):
             models.CheckConstraint(name="capacidad_positiva", condition=Q(capacidad__gt=0)),
             models.CheckConstraint(name="cupo_abonos_valido", condition=Q(cupo_abonos__lte=F("capacidad"))),
             models.CheckConstraint(name="recargo_no_negativo", condition=Q(recargo_overstay__gte=0)),
+            models.CheckConstraint(name="recargo_pico_valido", condition=Q(recargo_pico__gte=0, recargo_pico__lte=0.2)),
         ]
         indexes = [models.Index(fields=["lat", "lng"], name="garaje_ubicacion_idx")]
 
@@ -85,8 +93,31 @@ class Garaje(models.Model):
         return self.nombre
 
     def clean(self):
+        from .precios_caba import RECARGO_PICO_MAX
+
+        errores = {}
         if self.capacidad is not None and self.cupo_abonos is not None and self.cupo_abonos > self.capacidad:
-            raise ValidationError({"cupo_abonos": "No puede superar la capacidad."})
+            errores["cupo_abonos"] = "No puede superar la capacidad."
+        recargo = self.recargo_pico or 0
+        if recargo < 0 or recargo > RECARGO_PICO_MAX:
+            errores["recargo_pico"] = (f"El recargo del horario pico va de 0 a {int(RECARGO_PICO_MAX * 100)} % "
+                                       "(en CABA ronda el 8 %).")
+        elif recargo > 0:
+            if self.pico_desde is None or self.pico_hasta is None:
+                errores["pico_desde"] = "Indicá desde y hasta qué hora es el horario pico."
+            elif self.pico_desde == self.pico_hasta:
+                errores["pico_hasta"] = "El horario pico tiene que empezar y terminar a distinta hora."
+        if errores:
+            raise ValidationError(errores)
+
+    def recargo_en(self, momento) -> Decimal:
+        """El recargo pico (0.08) si `momento` cae en la franja; si no, 0. La franja puede cruzar la medianoche."""
+        if not self.recargo_pico or self.pico_desde is None or self.pico_hasta is None:
+            return Decimal("0")
+        hora = timezone.localtime(momento).time()
+        desde, hasta = self.pico_desde, self.pico_hasta
+        adentro = desde <= hora < hasta if desde < hasta else (hora >= desde or hora < hasta)
+        return self.recargo_pico if adentro else Decimal("0")
 
 
 class Tarifa(models.Model):
@@ -150,6 +181,8 @@ class Tarifa(models.Model):
                     if valor is not None and valor <= 0:
                         errores[campo] = "Tiene que ser mayor a cero, o quedar vacío."
             if not errores:
+                errores.update(self._fuera_de_caba())
+            if not errores:
                 primera = self.precio_base(self.minimo_fracciones * self.fraccion_min)
                 if self.tope_12h is not None and self.tope_12h < primera:
                     errores["tope_12h"] = "La estadía de 12 h no puede costar menos que la primera hora."
@@ -158,12 +191,34 @@ class Tarifa(models.Model):
         else:
             if not self.precio_periodo:
                 errores["precio_periodo"] = "Obligatorio para abonos."
+            else:
+                errores.update(self._fuera_de_caba())
             for campo in ("precio_fraccion", "fraccion_min", "minimo_fracciones",
                           "precio_primera_hora", "tope_12h", "tope_24h"):
                 if getattr(self, campo) is not None:
                     errores[campo] = "Sólo se usa en la tarifa por hora."
         if errores:
             raise ValidationError(errores)
+
+    def _fuera_de_caba(self) -> dict:
+        """Precios que no son de CABA (ver precios_caba): no se pueden guardar."""
+        from . import precios_caba
+
+        if self.modalidad != Modalidad.HORA:
+            conceptos = {"precio_periodo": (self.modalidad, self.precio_periodo)}
+        else:
+            conceptos = {
+                "precio_primera_hora": ("primera_hora", self.precio_base(self.minimo_fracciones * self.fraccion_min)),
+                "precio_fraccion": ("cada_5", self.precio_fraccion * 5 / self.fraccion_min),
+                "tope_12h": ("tope_12h", self.tope_12h),
+                "tope_24h": ("tope_24h", self.tope_24h),
+            }
+        errores = {}
+        for campo, (concepto, valor) in conceptos.items():
+            mensaje = precios_caba.fuera_de_rango(self.categoria, concepto, valor)
+            if mensaje:
+                errores[campo] = mensaje
+        return errores
 
     def fracciones(self, minutos: int) -> int:
         """Cantidad de fracciones a cobrar: redondeo hacia arriba y nunca menos del mínimo."""
@@ -201,7 +256,10 @@ class Tarifa(models.Model):
             raise ValueError("El fin debe ser posterior al inicio.")
         if self.modalidad != Modalidad.HORA:
             return self.precio_periodo
-        return self.precio_por_minutos(math.ceil((fin - inicio).total_seconds() / 60))
+        precio = self.precio_por_minutos(math.ceil((fin - inicio).total_seconds() / 60))
+        recargo = self.garaje.recargo_en(inicio)
+        # Horario pico: se recarga si la estadía empieza en la franja, como cobran los garajes de CABA
+        return (precio * (1 + recargo)).quantize(Decimal("1")) if recargo else precio
 
 
 class Resena(models.Model):

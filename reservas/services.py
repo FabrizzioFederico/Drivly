@@ -62,13 +62,22 @@ def desglose(tarifa: Tarifa, inicio, fin) -> dict:
     minutos = -(-int((fin - inicio).total_seconds()) // 60)
     fracciones = tarifa.fracciones(minutos)
     base = tarifa.precio_base(minutos)
+    recargo = tarifa.garaje.recargo_en(inicio)
+    pico = None
+    if recargo:
+        g = tarifa.garaje
+        pico = {"porcentaje": int(recargo * 100), "desde": g.pico_desde.strftime("%H:%M"),
+                "hasta": g.pico_hasta.strftime("%H:%M")}
     return {
         "modalidad": Modalidad.HORA, "precio_fraccion": tarifa.precio_fraccion, "fraccion_min": tarifa.fraccion_min,
         "fracciones": fracciones, "minimo_fracciones": tarifa.minimo_fracciones,
         "minimo_aplicado": fracciones > -(-minutos // tarifa.fraccion_min),
         "precio_primera_hora": tarifa.precio_primera_hora,
         # Si se cobró la estadía en lugar de las fracciones: "12h" o "24h"; `sin_tope` es lo que habría salido
-        "tope_aplicado": tarifa.tope(minutos)[0] if total < base else None, "sin_tope": base,
+        "tope_aplicado": tarifa.tope(minutos)[0] if tarifa.precio_por_minutos(minutos) < base else None,
+        "sin_tope": base,
+        # Horario pico del garaje: {"porcentaje": 8, "desde": "19:00", "hasta": "06:00"} si se aplicó; si no, None
+        "recargo_pico": pico,
         # La comisión de Drivly la paga el garaje vía split de Mercado Pago: el conductor no paga cargo extra.
         "subtotal": total, "cargo_servicio": 0, "total": total,
     }
