@@ -18,6 +18,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.drivly.app.BuildConfig
 import com.drivly.app.data.Posicion
 import com.drivly.app.data.api.GarajeDisponible
+import com.drivly.app.data.api.Lugar
 import com.mapbox.common.MapboxOptions
 import com.mapbox.geojson.Feature
 import com.mapbox.geojson.FeatureCollection
@@ -34,6 +35,8 @@ import com.mapbox.maps.extension.style.expressions.dsl.generated.get
 import com.mapbox.maps.extension.style.expressions.dsl.generated.switchCase
 import com.mapbox.maps.extension.style.layers.addLayer
 import com.mapbox.maps.extension.style.layers.generated.circleLayer
+import com.mapbox.maps.extension.style.layers.generated.symbolLayer
+import com.mapbox.maps.extension.style.layers.properties.generated.TextAnchor
 import com.mapbox.maps.extension.style.sources.addSource
 import com.mapbox.maps.extension.style.sources.generated.GeoJsonSource
 import com.mapbox.maps.extension.style.sources.generated.geoJsonSource
@@ -58,16 +61,20 @@ private const val GARAJES_ENCUADRADOS = 5
 private const val FUENTE_GARAJES = "garajes"
 private const val CAPA_GARAJES = "garajes-capa"
 private const val FUENTE_YO = "yo"
+private const val FUENTE_LUGAR = "lugar"
 
 // Mismos colores que el tema (Brand, Debt, Action)
 private const val AZUL = "#0066FF"
 private const val ROJO = "#FF5252"
 private const val VERDE = "#00E6A7"
+private const val AMBAR = "#FFB020"
 
 /** Mapa con los garajes (azul con lugar, rojo lleno) y la posición del conductor (verde). */
 @Composable
 fun MapaGarajes(
     posicion: Posicion,
+    /** Lugar de "Explorá la ciudad" que se está mirando: se marca con su nombre. */
+    lugar: Lugar? = null,
     garajes: List<GarajeDisponible>,
     elegido: String?,
     alElegir: (String) -> Unit,
@@ -93,7 +100,8 @@ fun MapaGarajes(
     var estiloListo by remember { mutableStateOf<Style?>(null) }
     val alElegirActual by rememberUpdatedState(alElegir)
     // Sigue el modo oscuro del teléfono, igual que el resto de la app
-    val urlEstilo = if (isSystemInDarkTheme()) ESTILO_OSCURO else ESTILO_CLARO
+    val oscuro = isSystemInDarkTheme()
+    val urlEstilo = if (oscuro) ESTILO_OSCURO else ESTILO_CLARO
 
     // El MapView de Mapbox sigue solo el ciclo de vida de la pantalla; al salir de la composición se libera
     DisposableEffect(vista) {
@@ -126,13 +134,13 @@ fun MapaGarajes(
     LaunchedEffect(urlEstilo) {
         estiloListo = null
         vista.mapboxMap.loadStyle(urlEstilo) { s ->
-            agregarCapas(s)
+            agregarCapas(s, oscuro)
             estiloListo = s
         }
     }
 
     // Datos -> fuentes GeoJSON del estilo
-    LaunchedEffect(estiloListo, garajes, elegido, posicion) {
+    LaunchedEffect(estiloListo, garajes, elegido, posicion, lugar) {
         val s = estiloListo ?: return@LaunchedEffect
         s.getSourceAs<GeoJsonSource>(FUENTE_GARAJES)?.featureCollection(FeatureCollection.fromFeatures(garajes.map { g ->
             Feature.fromGeometry(Point.fromLngLat(g.lng.toDouble(), g.lat.toDouble())).apply {
@@ -144,6 +152,10 @@ fun MapaGarajes(
         // El punto verde sólo aparece con la ubicación real, no con la de respaldo (Palermo)
         val yo = if (posicion.esReal) listOf(Feature.fromGeometry(Point.fromLngLat(posicion.lng, posicion.lat))) else emptyList()
         s.getSourceAs<GeoJsonSource>(FUENTE_YO)?.featureCollection(FeatureCollection.fromFeatures(yo))
+        val marcado = lugar?.let {
+            listOf(Feature.fromGeometry(Point.fromLngLat(it.lng, it.lat)).apply { addStringProperty("nombre", it.nombre) })
+        } ?: emptyList()
+        s.getSourceAs<GeoJsonSource>(FUENTE_LUGAR)?.featureCollection(FeatureCollection.fromFeatures(marcado))
     }
 
     // Al cambiar la búsqueda, la cámara encuadra al conductor y a los garajes más cercanos. La búsqueda cubre toda
@@ -175,7 +187,21 @@ fun MapaGarajes(
     }
 }
 
-private fun agregarCapas(s: Style) {
+private fun agregarCapas(s: Style, oscuro: Boolean) {
+    // El lugar explorado va debajo de los garajes: un círculo ámbar con su nombre
+    s.addSource(geoJsonSource(FUENTE_LUGAR) { featureCollection(FeatureCollection.fromFeatures(emptyList())) })
+    s.addLayer(circleLayer("lugar-punto", FUENTE_LUGAR) {
+        circleRadius(10.0); circleColor(AMBAR); circleStrokeColor("#FFFFFF"); circleStrokeWidth(3.0)
+    })
+    s.addLayer(symbolLayer("lugar-nombre", FUENTE_LUGAR) {
+        textField(get("nombre"))
+        textSize(14.0)
+        textOffset(listOf(0.0, 1.5))
+        textAnchor(TextAnchor.TOP)
+        textColor(if (oscuro) "#FFFFFF" else "#1A1A1A")
+        textHaloColor(if (oscuro) "#000000" else "#FFFFFF")
+        textHaloWidth(1.5)
+    })
     s.addSource(geoJsonSource(FUENTE_YO) { featureCollection(FeatureCollection.fromFeatures(emptyList())) })
     s.addLayer(circleLayer("yo-halo", FUENTE_YO) {
         circleRadius(18.0); circleColor(VERDE); circleOpacity(0.25)

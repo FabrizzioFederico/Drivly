@@ -57,6 +57,7 @@ Para "Ingresar con Google" hay que crear además un **client ID de tipo Android*
 | POST | `vehiculos/{id}/revalidar/` | Vuelve a consultar DataCar |
 | GET | `garajes/disponibles/?lat&lng&radio&inicio&fin&modalidad` | Búsqueda en **toda CABA** (25 km, `RADIO_BUSQUEDA_M`; el servidor nunca busca en menos), ordenada por distancia (sólo garajes que pueden cobrar). `foto` es la ruta de la foto del frente (`/api/media/...`) o `null`; también viene en `garaje_detalle` de la reserva |
 | GET | `garajes/{id}/cercanos/?inicio&fin&modalidad` | Alternativas si el garaje está lleno |
+| GET | `lugares/` | "Explorá la ciudad": `[{ id, nombre, barrio, categoria, lat, lng }]` (Obelisco, La Bombonera…). Al tocar uno, la app busca `garajes/disponibles/` con la lat/lng del lugar y lo marca en el mapa. Se editan en el admin de Django (Lugares destacados) |
 | GET | `reservas/cotizar/?garaje&vehiculo&modalidad&inicio&fin` | Precio estimado sin retener el lugar (`total`, `fracciones`, `precio_fraccion`, `precio_primera_hora`; `tope_aplicado` = `12h`/`24h` si se cobró la estadía, con `sin_tope`) |
 | POST | `reservas/hold/` | `{ garaje, vehiculo, modalidad, inicio, fin? }` → retiene el lugar 5 min |
 | POST | `reservas/{id}/pagar/` | `{ "canal": "app" }` → `{ init_point }` |

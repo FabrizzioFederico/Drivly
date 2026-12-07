@@ -4,7 +4,7 @@ from django.urls import include, path, re_path
 from django.views.static import serve
 from rest_framework.routers import DefaultRouter
 
-from garajes.views import GarajeViewSet, TarifaViewSet
+from garajes.views import GarajeViewSet, TarifaViewSet, lugares_destacados
 from vehiculos.views import VehiculoViewSet
 
 router = DefaultRouter()
@@ -15,6 +15,7 @@ router.register("vehiculos", VehiculoViewSet, basename="vehiculo")
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/auth/", include("cuentas.urls")),
+    path("api/lugares/", lugares_destacados, name="lugares-destacados"),
     path("api/", include(router.urls)),
     path("api/", include("reservas.urls")),
     path("api/pagos/", include("pagos.urls")),

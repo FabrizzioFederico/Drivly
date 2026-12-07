@@ -294,3 +294,19 @@ def test_foto_del_garaje(garaje, admin_garaje, otro_admin, conductor, cliente, s
 
     malo = cliente(admin_garaje).put(url, {"foto": SimpleUploadedFile("x.jpg", b"no es imagen")}, format="multipart")
     assert malo.status_code == 400
+
+
+def test_lugares_para_explorar_la_ciudad(conductor, cliente):
+    from garajes.models import LugarDestacado
+
+    r = cliente(conductor).get("/api/lugares/")
+    assert r.status_code == 200
+    nombres = [l["nombre"] for l in r.data]
+    assert nombres[:2] == ["Obelisco", "La Bombonera"] and "Distrito Arcos" in nombres  # los cargó la migración
+    obelisco = r.data[0]
+    assert (round(obelisco["lat"], 3), round(obelisco["lng"], 3)) == (-34.604, -58.382)
+    assert set(obelisco) == {"id", "nombre", "barrio", "categoria", "lat", "lng"}
+
+    LugarDestacado.objects.filter(nombre="Obelisco").update(activo=False)  # oculto desde el admin
+    assert "Obelisco" not in [l["nombre"] for l in cliente(conductor).get("/api/lugares/").data]
+    assert cliente().get("/api/lugares/").status_code == 401  # sólo con sesión iniciada

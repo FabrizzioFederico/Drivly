@@ -148,6 +148,17 @@ data class GarajeDisponible(
     @SerialName("cantidad_resenas") val cantidadResenas: Int = 0,
 )
 
+/** "Explorá la ciudad": un lugar conocido de CABA (se editan en el admin de Django). */
+@Serializable
+data class Lugar(
+    val id: Int,
+    val nombre: String,
+    val barrio: String,
+    val categoria: String,
+    val lat: Double,
+    val lng: Double,
+)
+
 @Serializable
 data class GarajeResumen(
     val id: String, val nombre: String, val direccion: String, val lat: String, val lng: String, val foto: String? = null,

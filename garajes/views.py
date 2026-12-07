@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from rest_framework import status, viewsets
-from rest_framework.decorators import action
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -29,11 +29,12 @@ from reservas.ocupacion import ocupantes, pico, sin_lugar_por_overstay
 from reservas.serializers import GarajeDisponibleSerializer
 
 from .geo import caja_alrededor, distancia_m
-from .models import Garaje, Tarifa
+from .models import Garaje, LugarDestacado, Tarifa
 from .resenas import responder
 from .serializers import (
     GarajePublicoSerializer,
     GarajeSerializer,
+    LugarDestacadoSerializer,
     PlayeroSerializer,
     ResenaSerializer,
     RespuestaResenaSerializer,
@@ -388,3 +389,10 @@ def _ocupacion(garaje):
         ],
         "franjas": franjas,
     }
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def lugares_destacados(request):
+    """GET /api/lugares/ — "Explorá la ciudad": los lugares activos, en el orden elegido en el admin."""
+    return Response(LugarDestacadoSerializer(LugarDestacado.objects.filter(activo=True), many=True).data)

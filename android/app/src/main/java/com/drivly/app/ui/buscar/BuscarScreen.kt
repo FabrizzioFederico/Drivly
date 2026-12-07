@@ -65,6 +65,7 @@ import com.drivly.app.data.POSICION_DEFECTO
 import com.drivly.app.data.Posicion
 import com.drivly.app.data.api.DrivlyApi
 import com.drivly.app.data.api.GarajeDisponible
+import com.drivly.app.data.api.Lugar
 import com.drivly.app.data.api.Vehiculo
 import com.drivly.app.data.comoErrorDrivly
 import com.drivly.app.data.tienePermisoDeUbicacion
@@ -128,6 +129,13 @@ class BuscarViewModel(private val api: DrivlyApi) : ViewModel() {
     /** null mientras se buscan. */
     var cercanos by mutableStateOf<List<GarajeDisponible>?>(null)
         private set
+    /** "Explorá la ciudad": lugares conocidos y el que se está mirando (null = alrededor del conductor). */
+    var lugares by mutableStateOf<List<Lugar>>(emptyList())
+        private set
+    var explorando by mutableStateOf<Lugar?>(null)
+        private set
+    /** La ubicación del conductor, para volver a ella al dejar de explorar. */
+    private var posicionPropia = POSICION_DEFECTO
 
     fun verCercanos(g: GarajeDisponible) {
         lleno = g
@@ -149,7 +157,22 @@ class BuscarViewModel(private val api: DrivlyApi) : ViewModel() {
     }
 
     fun ubicar(nueva: Posicion) {
+        posicionPropia = nueva
+        explorando = null
         posicion = nueva
+        buscar()
+    }
+
+    /** Busca alrededor del lugar tocado; tocarlo de nuevo vuelve a la ubicación del conductor. */
+    fun explorar(lugar: Lugar) {
+        if (explorando?.id == lugar.id) {
+            explorando = null
+            posicion = posicionPropia
+        } else {
+            explorando = lugar
+            posicion = Posicion(lugar.lat, lugar.lng, esReal = false)
+        }
+        elegido = null
         buscar()
     }
 
@@ -169,6 +192,8 @@ class BuscarViewModel(private val api: DrivlyApi) : ViewModel() {
                     vehiculos = runCatching { api.vehiculos().results.filter { it.validado } }.getOrDefault(emptyList())
                     vehiculo = vehiculos.firstOrNull()
                     vehiculosCargados = true
+                    // Si falla, la búsqueda sigue igual: sólo no aparece "Explorá la ciudad"
+                    lugares = runCatching { api.lugares() }.getOrDefault(emptyList())
                 }
                 garajes = api.disponibles(posicion.lat, posicion.lng, horario.inicio.iso(), horario.fin.iso(),
                     modalidad = horario.modalidad, vehiculo = vehiculo?.id)
@@ -185,7 +210,7 @@ class BuscarViewModel(private val api: DrivlyApi) : ViewModel() {
 private val PERMISOS_UBICACION = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
 
 /** Alto de la hoja plegada: el encabezado y la primera tarjeta, sin tapar demasiado el mapa. */
-private val ALTO_HOJA = 220.dp
+private val ALTO_HOJA = 280.dp // incluye "Explorá la ciudad"
 /** Lo que ocupa la tarjeta del horario sobre el mapa (para que el encuadre no deje garajes debajo). */
 private val ALTO_HORARIO = 210.dp
 
@@ -246,6 +271,7 @@ fun BuscarScreen(alElegir: (GarajeDisponible, Horario, Vehiculo?) -> Unit, mensa
         Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
             MapaGarajes(
                 posicion = vm.posicion,
+                lugar = vm.explorando,
                 garajes = vm.garajes,
                 elegido = vm.elegido,
                 alElegir = { vm.elegido = it },
@@ -286,6 +312,8 @@ private fun HojaGarajes(
                 when {
                     lleno != null -> "${lleno.nombre} está lleno"
                     vm.cargando && vm.garajes.isEmpty() -> "Buscando garajes…"
+                    vm.explorando != null && vm.garajes.size == 1 -> "1 garaje cerca de ${vm.explorando!!.nombre}"
+                    vm.explorando != null -> "${vm.garajes.size} garajes cerca de ${vm.explorando!!.nombre}"
                     vm.garajes.size == 1 -> "1 garaje cerca"
                     else -> "${vm.garajes.size} garajes cerca"
                 },
@@ -294,6 +322,9 @@ private fun HojaGarajes(
             )
             if (vm.cargando) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             if (lleno != null) TextButton(onClick = vm::volverALaLista) { Text("Ver todos") }
+        }
+        if (lleno == null) {
+            ExplorarCiudad(vm.lugares, vm.explorando, vm::explorar, Modifier.padding(top = 8.dp))
         }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             when {
@@ -310,8 +341,7 @@ private fun HojaGarajes(
                 }
                 vm.garajes.isEmpty() && !vm.cargando -> Text(
                     if (vm.horario.modalidad != "HORA") "Ningún garaje cercano ofrece este abono. Probá con otra modalidad."
-                    else if (vm.posicion.esReal) "No hay garajes con Drivly a menos de 1 km de tu ubicación para ese horario."
-                    else "No hay garajes con Drivly en esta zona para ese horario.",
+                    else "No hay garajes con Drivly disponibles en CABA para ese horario.",
                     textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

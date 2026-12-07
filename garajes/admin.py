@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Garaje, Resena, Tarifa
+from .models import Garaje, LugarDestacado, Resena, Tarifa
 
 
 class TarifaInline(admin.TabularInline):
@@ -24,3 +24,13 @@ class ResenaAdmin(admin.ModelAdmin):
     list_filter = ["estrellas", "garaje"]
     search_fields = ["comentario", "respuesta", "conductor__email"]
     readonly_fields = ["reserva", "garaje", "conductor", "creada_en", "actualizada_en"]
+
+
+@admin.register(LugarDestacado)
+class LugarDestacadoAdmin(admin.ModelAdmin):
+    """Los lugares de "Explorá la ciudad" en la app: se pueden sumar, ordenar u ocultar sin publicar otra versión."""
+
+    list_display = ["nombre", "barrio", "categoria", "orden", "activo"]
+    list_editable = ["orden", "activo"]
+    list_filter = ["categoria", "activo"]
+    search_fields = ["nombre", "barrio"]

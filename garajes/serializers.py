@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 from cuentas.models import Rol, Usuario
 
-from .models import Garaje, Resena, Tarifa
+from .models import Garaje, LugarDestacado, Resena, Tarifa
 
 
 def _validar_con_modelo(instancia, attrs):
@@ -169,3 +169,12 @@ class PedidoResenaSerializer(serializers.Serializer):
 
 class RespuestaResenaSerializer(serializers.Serializer):
     respuesta = serializers.CharField(max_length=500, allow_blank=True)
+
+
+class LugarDestacadoSerializer(serializers.ModelSerializer):
+    lat = serializers.FloatField()
+    lng = serializers.FloatField()
+
+    class Meta:
+        model = LugarDestacado
+        fields = ["id", "nombre", "barrio", "categoria", "lat", "lng"]

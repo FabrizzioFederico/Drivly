@@ -130,6 +130,9 @@ interface DrivlyApi {
     @GET("garajes/")
     suspend fun misGarajes(): Pagina<GarajeOperado>
 
+    @GET("lugares/")
+    suspend fun lugares(): List<Lugar>
+
     @GET("garajes/{id}/resenas/")
     suspend fun resenas(@Path("id") garajeId: String): PaginaResenas
 

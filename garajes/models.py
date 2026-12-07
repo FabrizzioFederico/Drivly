@@ -229,3 +229,37 @@ class Resena(models.Model):
 
     def __str__(self):
         return f"{self.garaje} · {self.estrellas}★"
+
+
+class CategoriaLugar(models.TextChoices):
+    ESTADIO = "ESTADIO", "Estadio"
+    MONUMENTO = "MONUMENTO", "Monumento"
+    CULTURA = "CULTURA", "Cultura y espectáculos"
+    PASEO = "PASEO", "Paseo"
+    COMPRAS = "COMPRAS", "Compras"
+    TRANSPORTE = "TRANSPORTE", "Transporte"
+
+
+class LugarDestacado(models.Model):
+    """
+    "Explorá la ciudad": lugares conocidos de CABA (el Obelisco, La Bombonera...). Al tocarlo en la app se buscan los
+    garajes más cercanos a ese lugar. Se editan desde el admin de Django; las coordenadas se verificaron con Mapbox.
+    """
+
+    nombre = models.CharField(max_length=80)
+    barrio = models.CharField(max_length=60)
+    categoria = models.CharField(max_length=12, choices=CategoriaLugar.choices)
+    lat = models.DecimalField(max_digits=9, decimal_places=6,
+                              validators=[MinValueValidator(Decimal("-90")), MaxValueValidator(Decimal("90"))])
+    lng = models.DecimalField(max_digits=9, decimal_places=6,
+                              validators=[MinValueValidator(Decimal("-180")), MaxValueValidator(Decimal("180"))])
+    orden = models.PositiveSmallIntegerField(default=0, help_text="Menor = aparece antes en la app.")
+    activo = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["orden", "nombre"]
+        verbose_name = "lugar destacado"
+        verbose_name_plural = "lugares destacados"
+
+    def __str__(self):
+        return self.nombre
