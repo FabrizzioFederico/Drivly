@@ -59,7 +59,13 @@ private val clienteImagenes = OkHttpClient()
 /** Descarga una imagen chica (la foto de perfil, 512 px). La URL cambia en cada subida: no hay caché vieja. */
 suspend fun descargarImagen(url: String): Bitmap? = withContext(Dispatchers.IO) {
     runCatching {
-        clienteImagenes.newCall(Request.Builder().url(url).header("ngrok-skip-browser-warning", "1").build()).execute()
+        clienteImagenes.newCall(
+            Request.Builder().url(url)
+                .header("ngrok-skip-browser-warning", "1")
+                // Wikimedia (fotos de los autos) rechaza con 403 a las apps que no se identifican
+                .header("User-Agent", "Drivly/${BuildConfig.VERSION_NAME} (https://drivly-4smp.onrender.com) okhttp")
+                .build(),
+        ).execute()
             .use { r -> if (r.isSuccessful) r.body?.byteStream()?.use(BitmapFactory::decodeStream) else null }
     }.getOrNull()
 }

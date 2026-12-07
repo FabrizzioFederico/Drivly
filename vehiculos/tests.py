@@ -240,75 +240,116 @@ def test_datacar_real_sin_key_no_consulta(datacar_real, settings, conductor, cli
     assert r.data["requiere_declaracion"] and llamadas == []
 
 
-# --- Foto ilustrativa del vehículo (sin red: se simula requests.get) ---
+# --- Foto ilustrativa del vehículo (sin red: se simulan Wikipedia y Commons) ---
 
 from integraciones import imagenes  # noqa: E402
 
 BUSCAR_FOTO = imagenes.buscar  # la original: conftest la reemplaza por "sin foto" en cada test
 
+# Artículos que "existen" en la Wikipedia simulada: título -> archivo de su foto principal
+ARTICULOS = {
+    "Renault Kangoo": "Kangoo.jpg",
+    "Peugeot 504": "504.jpg",
+    "Dacia Sandero": "Sandero.jpg",
+    "Ford Focus": "Focus_logo.png",  # foto que no está en Commons (no libre)
+}
 
-class _Redireccion:
-    def __init__(self, destino, credito=""):
-        self.status_code = 302
-        self.headers = {"location": destino, "x-image-attribution": credito}
+
+class _RespuestaWiki:
+    def __init__(self, datos):
+        self._datos = datos
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return {"query": self._datos}
+
+
+def wikipedia_falsa(pedidos):
+    def falso_get(url, headers, timeout, params):
+        assert headers["User-Agent"].startswith("Drivly/")  # Wikimedia pide que la app se identifique
+        if "wikipedia" in url:
+            pedidos.append(params["gsrsearch"])
+            palabras = params["gsrsearch"].lower().split()
+            paginas = [{"title": t, "pageimage": f, "index": i} for i, (t, f) in enumerate(ARTICULOS.items())
+                       if palabras[1] in t.lower()]
+            return _RespuestaWiki({"pages": paginas})
+        archivo = params["titles"].removeprefix("File:")
+        if archivo == "Focus_logo.png":
+            return _RespuestaWiki({"pages": [{"missing": True}]})
+        return _RespuestaWiki({"pages": [{"imageinfo": [{
+            "thumburl": f"https://upload.wikimedia.org/thumb/{archivo}",
+            "extmetadata": {"Artist": {"value": '<a href="/u">Vauxford</a>'}, "LicenseShortName": {"value": "CC BY-SA 4.0"}},
+        }]}]})
+    return falso_get
 
 
 def test_foto_prueba_el_modelo_completo_y_despues_el_base(monkeypatch):
     pedidos = []
-
-    def falso_get(url, params, allow_redirects, timeout):
-        pedidos.append(params["model"])
-        if params["model"] == "Kangoo":
-            return _Redireccion("https://cdn.trustcar.info/carphotos/abc.jpg", "Renault Kangoo — © Autor (CC BY-SA 4.0)")
-        return _Redireccion("https://trustcar.info/assets/img/car-placeholder.svg")
-
-    monkeypatch.setattr(imagenes.requests, "get", falso_get)
+    monkeypatch.setattr(imagenes.requests, "get", wikipedia_falsa(pedidos))
     foto = BUSCAR_FOTO("RENAULT", "KANGOO II EXPRESS EMOTION", 2020)
-    assert pedidos == ["Kangoo Ii Express Emotion", "Kangoo"]
-    assert foto.url == "https://cdn.trustcar.info/carphotos/abc.jpg" and "CC BY-SA" in foto.credito
+    assert pedidos == ["RENAULT KANGOO II EXPRESS EMOTION"]  # el título ya tiene marca y la primera palabra
+    assert foto.url == "https://upload.wikimedia.org/thumb/Kangoo.jpg"
+    assert foto.credito == "Renault Kangoo — © Vauxford, CC BY-SA 4.0, vía Wikimedia Commons"
 
 
-@pytest.mark.parametrize("respuesta", [
-    _Redireccion("https://trustcar.info/assets/img/car-placeholder.svg"),  # no conoce el vehículo
-    __import__("requests").Timeout(),                                      # servicio caído
+def test_foto_con_la_version_pegada_al_numero(monkeypatch):
+    """DataCar manda "504XSDTCADA": si no hay artículo con eso, se prueba con "504"."""
+    pedidos = []
+    monkeypatch.setattr(imagenes.requests, "get", wikipedia_falsa(pedidos))
+    assert BUSCAR_FOTO("PEUGEOT", "504XSDTCADA", 1995).url.endswith("/504.jpg")
+    assert pedidos == ["PEUGEOT 504XSDTCADA", "PEUGEOT 504"]
+
+
+def test_foto_de_otra_marca_con_el_mismo_modelo(monkeypatch):
+    """El Renault Sandero de Argentina está en Wikipedia como "Dacia Sandero"."""
+    monkeypatch.setattr(imagenes.requests, "get", wikipedia_falsa([]))
+    assert BUSCAR_FOTO("RENAULT", "SANDERO STEPWAY", 2019).credito.startswith("Dacia Sandero")
+
+
+@pytest.mark.parametrize("marca, modelo", [
+    ("CORMETAL", "S-2"),   # no hay artículo
+    ("FORD", "FOCUS"),     # la foto del artículo no es libre (no está en Commons)
 ])
-def test_sin_foto_si_no_la_encuentra_o_falla(monkeypatch, respuesta):
-    def falso_get(*a, **k):
-        if isinstance(respuesta, Exception):
-            raise respuesta
-        return respuesta
+def test_sin_foto_si_no_la_encuentra(monkeypatch, marca, modelo):
+    monkeypatch.setattr(imagenes.requests, "get", wikipedia_falsa([]))
+    assert BUSCAR_FOTO(marca, modelo, 2017) is None
 
-    monkeypatch.setattr(imagenes.requests, "get", falso_get)
-    assert BUSCAR_FOTO("CORMETAL", "S-2", 2017) is None
+
+def test_sin_foto_si_wikipedia_no_responde(monkeypatch):
+    import requests as _requests
+
+    def caido(*a, **k):
+        raise _requests.Timeout()
+
+    monkeypatch.setattr(imagenes.requests, "get", caido)
+    assert BUSCAR_FOTO("RENAULT", "KANGOO", 2020) is None
     assert BUSCAR_FOTO("", "", None) is None  # sin datos de DataCar ni siquiera consulta
 
 
 def test_alta_guarda_la_foto_y_su_credito(datacar_real, conductor, cliente, monkeypatch):
     datacar_real[1]["valor"] = _exito("SEDAN 4 PUERTAS")
     monkeypatch.setattr(imagenes, "buscar", lambda marca, modelo, anio: imagenes.Foto(
-        url="https://cdn.trustcar.info/carphotos/abc.jpg", credito="Renault Kangoo — © Autor (CC BY-SA 4.0)"))
+        url="https://upload.wikimedia.org/thumb/Kangoo.jpg", credito="Renault Kangoo — © Autor, CC BY-SA 4.0, vía Wikimedia Commons"))
     r = alta(cliente, conductor, "AB123CD")
-    assert r.data["imagen_url"] == "https://cdn.trustcar.info/carphotos/abc.jpg"
+    assert r.data["imagen_url"] == "https://upload.wikimedia.org/thumb/Kangoo.jpg"
     assert r.data["imagen_credito"].startswith("Renault Kangoo")
 
 
-def test_foto_con_la_version_pegada_al_numero(monkeypatch):
-    """DataCar manda "504XSDTCADA": si no hay foto con eso, se prueba con "504"."""
-    pedidos = []
+def test_comando_reemplaza_las_fotos_del_servicio_viejo(conductor, monkeypatch):
+    from django.core.management import call_command
 
-    def falso_get(url, params, allow_redirects, timeout):
-        pedidos.append(params["model"])
-        if params["model"] == "504":
-            return _Redireccion("https://cdn.trustcar.info/carphotos/504.jpg", "Peugeot 504 — © Autor (CC BY-SA 4.0)")
-        return _Redireccion("https://trustcar.info/assets/img/car-placeholder.svg")
+    from vehiculos.models import Vehiculo
 
-    monkeypatch.setattr(imagenes.requests, "get", falso_get)
-    assert BUSCAR_FOTO("PEUGEOT", "504XSDTCADA", 1995).url.endswith("/504.jpg")
-    assert pedidos == ["504Xsdtcada", "504"]
-
-
-def test_credito_con_guion_y_copyright_se_guarda_bien(monkeypatch):
-    """Los encabezados HTTP llegan como Latin-1: el "—" y el "©" en UTF-8 no se tienen que romper."""
-    crudo = "Peugeot 504 — © Joost J. Bakker (CC BY 2.0), via Wikimedia Commons".encode("utf-8").decode("latin-1")
-    monkeypatch.setattr(imagenes.requests, "get", lambda *a, **k: _Redireccion("https://cdn.trustcar.info/x.jpg", crudo))
-    assert BUSCAR_FOTO("PEUGEOT", "504", 1995).credito == "Peugeot 504 — © Joost J. Bakker (CC BY 2.0), via Wikimedia Commons"
+    viejo = Vehiculo.objects.create(conductor=conductor, patente="AA111AA", marca="RENAULT", modelo="KANGOO",
+                                    imagen_url="https://cdn.trustcar.info/carphotos/abc.jpg", imagen_credito="x")
+    sin_articulo = Vehiculo.objects.create(conductor=conductor, patente="AA222AA", marca="CORMETAL", modelo="S-2",
+                                           imagen_url="https://cdn.trustcar.info/carphotos/def.jpg", imagen_credito="y")
+    monkeypatch.setattr(imagenes.requests, "get", wikipedia_falsa([]))
+    monkeypatch.setattr(imagenes, "buscar", BUSCAR_FOTO)  # conftest la reemplaza por "sin foto"
+    call_command("buscar_fotos", stdout=__import__("io").StringIO())
+    viejo.refresh_from_db()
+    sin_articulo.refresh_from_db()
+    assert viejo.imagen_url.endswith("/Kangoo.jpg")
+    assert (sin_articulo.imagen_url, sin_articulo.imagen_credito) == ("", "")  # la vieja ya no carga: "Sin imagen"
