@@ -181,6 +181,16 @@ fun SeccionOpiniones(opiniones: PaginaResenas, alVerTodas: () -> Unit) {
     Tarjeta(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Lo que dicen los conductores", style = MaterialTheme.typography.titleMedium)
+            if (resumen.cantidad == 0) {
+                // Sin opiniones la sección igual se ve: el conductor sabe que existen y cómo dejar la suya
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Estrellas(0, tamano = 18.dp)
+                    Text("Todavía nadie calificó este garaje.", style = MaterialTheme.typography.bodyMedium)
+                }
+                Text("Después de estacionar acá vas a poder dejar tu opinión desde Mis reservas.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                return@Column
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("%.1f".format(resumen.estrellas ?: 0.0).replace('.', ','),

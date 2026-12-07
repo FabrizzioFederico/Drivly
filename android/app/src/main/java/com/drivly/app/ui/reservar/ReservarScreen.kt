@@ -319,7 +319,7 @@ fun ReservarScreen(
             }
             vm.cercanos?.let { ListaCercanos("Garajes cercanos con lugar en ese horario", it, alElegir = alCambiarGaraje) }
             // Lo que dicen otros conductores: a la vista, sin tener que abrir nada
-            vm.opiniones?.takeIf { it.resumen.cantidad > 0 }?.let { op ->
+            vm.opiniones?.let { op ->
                 SeccionOpiniones(op, alVerTodas = { verOpiniones = true })
             }
         }
