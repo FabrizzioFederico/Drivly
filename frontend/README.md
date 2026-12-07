@@ -9,7 +9,8 @@ Dos partes en la misma app, según la ruta (`src/App.jsx`):
 
 En computadora el menú del panel es una barra de íconos fija (el nombre aparece al pasar el mouse); en el celular, una
 hamburguesa. El monitor y las deudas se actualizan solos cada 5 s (`src/lib/useEnVivo.js`) y el gráfico de ocupación
-usa Chart.js. El logo está en `src/components/LogoDrivly.jsx` (archivo: `public/logo-drivly.png`).
+usa Chart.js. En "Mi Garaje" la dirección se autocompleta con Mapbox Geocoding (`src/lib/geocodificar.js`,
+variable `VITE_MAPBOX_TOKEN` con la clave pública pk.; sin ella usa OpenStreetMap/Nominatim). El logo está en `src/components/LogoDrivly.jsx` (archivo: `public/logo-drivly.png`).
 
 La interfaz usa Material Design con [MUI](https://mui.com/material-ui/). El tema oscuro y todos los colores están en `src/theme.js`, publicados como variables CSS (`var(--surface-2)`, `var(--accent)`, etc.), y cada sección del portal en `src/views/admin/`. No escribir colores sueltos en los componentes. MUI 9 ignora las system props en los componentes: los colores de texto van en `sx`, por ejemplo `sx={{ color: 'text.secondary' }}`.
 

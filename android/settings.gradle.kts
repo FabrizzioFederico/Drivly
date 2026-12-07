@@ -16,6 +16,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // SDK de mapas de Mapbox: el repositorio es público (no necesita clave secreta para descargar)
+        maven {
+            url = uri("https://api.mapbox.com/downloads/v2/releases/maven")
+            content { includeGroupByRegex("com\\.mapbox.*") }
+        }
     }
 }
 

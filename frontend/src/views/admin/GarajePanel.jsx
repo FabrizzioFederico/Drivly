@@ -1,19 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
-import { Box, Button, Skeleton, Stack, TextField, Typography } from '@mui/material';
+import { Autocomplete, Box, Button, Skeleton, Stack, TextField, Typography } from '@mui/material';
 import AddPhotoAlternateOutlined from '@mui/icons-material/AddPhotoAlternateOutlined';
 import { urlDeMedia } from '../../api/client';
 import { garajesService } from '../../api/garajesService';
+import { buscarDirecciones } from '../../lib/geocodificar';
 import { MONO } from '../../theme';
 import { Aviso, Encabezado, Seccion } from './comun';
 
 async function geocodificar(direccion) {
-  const q = encodeURIComponent(`${direccion}, Buenos Aires, Argentina`);
-  const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${q}&format=json&limit=1`, {
-    headers: { 'Accept-Language': 'es' },
-  });
-  const data = await res.json();
-  if (!data.length) throw new Error('No se encontró la dirección. Probá con más detalle, ej: "Honduras 4870, Palermo, CABA".');
-  return { lat: data[0].lat, lng: data[0].lon, display: data[0].display_name };
+  const [primera] = await buscarDirecciones(direccion, { limite: 1 });
+  if (!primera) throw new Error('No se encontró la dirección. Probá con más detalle, ej: "Honduras 4870, Palermo, CABA".');
+  return { lat: primera.lat, lng: primera.lng, display: primera.direccion };
+}
+
+/** Sugerencias de Mapbox mientras se escribe (desde 4 letras, 300 ms después de la última tecla). */
+function useSugerencias(texto) {
+  const [opciones, setOpciones] = useState([]);
+  useEffect(() => {
+    if (texto.trim().length < 4) { setOpciones([]); return undefined; }
+    const corte = new AbortController();
+    const id = setTimeout(() => {
+      buscarDirecciones(texto, { signal: corte.signal }).then(setOpciones).catch(() => setOpciones([]));
+    }, 300);
+    return () => { clearTimeout(id); corte.abort(); };
+  }, [texto]);
+  return opciones;
 }
 
 /** C3 · Mi Garaje (RFW-01) */
@@ -25,6 +36,7 @@ export default function GarajePanel({ garajeId }) {
   const [foto, setFoto] = useState(null);
   const [subiendo, setSubiendo] = useState(false);
   const elegirFoto = useRef(null);
+  const sugerencias = useSugerencias(form?.direccion ?? '');
 
   const load = () =>
     garajesService.get(garajeId)
@@ -89,8 +101,25 @@ export default function GarajePanel({ garajeId }) {
         <TextField label="Nombre del garaje" value={form.nombre} onChange={(e) => set('nombre', e.target.value)} placeholder="Garage Plaza Serrano" />
         <TextField label="CUIT" value={form.cuit} onChange={(e) => set('cuit', e.target.value)} placeholder="30-12345678-9" helperText="Formato: XX-XXXXXXXX-X"
           slotProps={{ htmlInput: { style: { fontFamily: MONO, letterSpacing: '0.05em' } } }} />
-        <TextField label="Dirección" value={form.direccion} onChange={(e) => set('direccion', e.target.value)} placeholder="Honduras 4870, Palermo, CABA"
-          helperText={geo ? `Ubicación encontrada: ${Number(geo.lat).toFixed(5)}, ${Number(geo.lng).toFixed(5)}` : 'Al guardar se buscan las coordenadas automáticamente en OpenStreetMap.'} />
+        <Autocomplete
+          freeSolo
+          options={sugerencias}
+          filterOptions={(x) => x}
+          getOptionLabel={(o) => (typeof o === 'string' ? o : o.direccion)}
+          inputValue={form.direccion}
+          onInputChange={(_, valor, motivo) => { if (motivo !== 'reset') set('direccion', valor); }}
+          onChange={(_, elegida) => {
+            // Elegir una sugerencia ya trae las coordenadas exactas: no hace falta buscarlas al guardar
+            if (elegida && typeof elegida !== 'string') {
+              setForm((f) => ({ ...f, direccion: elegida.direccion }));
+              setGeo({ lat: elegida.lat, lng: elegida.lng, display: elegida.direccion });
+            }
+          }}
+          renderInput={(params) => (
+            <TextField {...params} label="Dirección" placeholder="Honduras 4870, Palermo, CABA"
+              helperText={geo ? `Ubicación encontrada: ${Number(geo.lat).toFixed(5)}, ${Number(geo.lng).toFixed(5)}` : 'Elegí una de las sugerencias, o al guardar se buscan las coordenadas automáticamente.'} />
+          )}
+        />
       </Seccion>
       <Seccion titulo="Foto del estacionamiento" detalle="La entrada o el frente, para que el conductor lo reconozca al llegar. Se recorta en 16:9." sx={{ maxWidth: 720 }}>
         <Box sx={{ aspectRatio: '16 / 9', borderRadius: 2, overflow: 'hidden', bgcolor: 'var(--surface-2)', border: '1px solid var(--border)', display: 'grid', placeItems: 'center' }}>

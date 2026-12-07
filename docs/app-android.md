@@ -10,6 +10,8 @@ En `android/local.properties` (no se sube al repo):
 ```properties
 drivly.apiUrl=https://<dominio-ngrok>/api/
 drivly.googleWebClientId=<el mismo client ID web que VITE_GOOGLE_CLIENT_ID>
+# Mapa de búsqueda (Mapbox Maps SDK): la clave PÚBLICA de la cuenta (pk.). El SDK se descarga sin clave secreta.
+drivly.mapboxToken=pk.…
 ```
 
 Para "Ingresar con Google" hay que crear además un **client ID de tipo Android** en Google Cloud Console

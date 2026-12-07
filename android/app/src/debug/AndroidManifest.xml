@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Desarrollo: backend local por HTTP (ver res/xml/red_desarrollo.xml) -->
+    <application
+        android:networkSecurityConfig="@xml/red_desarrollo" />
+</manifest>

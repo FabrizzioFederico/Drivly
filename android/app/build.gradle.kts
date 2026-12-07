@@ -44,6 +44,8 @@ android {
         buildConfigField("String", "FIREBASE_APP_ID", "\"${local("drivly.firebaseAppId")}\"")
         buildConfigField("String", "FIREBASE_API_KEY", "\"${local("drivly.firebaseApiKey")}\"")
         buildConfigField("String", "FIREBASE_SENDER_ID", "\"${local("drivly.firebaseSenderId")}\"")
+        // Clave PÚBLICA de Mapbox (pk.): viaja dentro de la app, como en cualquier sitio que muestra mapas de Mapbox
+        buildConfigField("String", "MAPBOX_TOKEN", "\"${local("drivly.mapboxToken")}\"")
     }
 
     signingConfigs {
@@ -123,8 +125,8 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.mlkit.barcode)
 
-    // Mapa (OpenStreetMap con MapLibre) y ubicación del conductor
-    implementation(libs.maplibre)
+    // Mapa (Mapbox) y ubicación del conductor
+    implementation(libs.mapbox)
     implementation(libs.play.services.location)
 
     testImplementation(libs.junit)
