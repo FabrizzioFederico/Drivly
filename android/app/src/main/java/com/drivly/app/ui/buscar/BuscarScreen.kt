@@ -58,6 +58,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.drivly.app.DrivlyApplication
@@ -81,6 +84,7 @@ import com.drivly.app.ui.components.bordeOscuro
 import com.drivly.app.ui.iso
 import com.drivly.app.ui.theme.DrivlyTheme
 import com.drivly.app.ui.theme.JetBrainsMono
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
@@ -95,12 +99,24 @@ data class Horario(val inicio: OffsetDateTime, val horas: Int, val modalidad: St
             else -> inicio.plusHours(horas.toLong())
         }
 
+    /**
+     * El horario que corresponde ahora, o null si no hay que cambiarlo:
+     *  - sin hora elegida por el conductor, sigue a "ahora" (redondeado al próximo cuarto de hora);
+     *  - con hora elegida, se respeta, salvo que haya quedado en el pasado (no se puede reservar en el pasado).
+     * Se conservan la duración y la modalidad.
+     */
+    fun actualizado(horaElegida: Boolean, ahora: OffsetDateTime = OffsetDateTime.now()): Horario? {
+        val nuevo = desdeAhora(horas, ahora).copy(modalidad = modalidad)
+        val vencido = inicio.isBefore(ahora.minusMinutes(1))
+        return if ((!horaElegida && nuevo.inicio != inicio) || vencido) nuevo else null
+    }
+
     companion object {
         /** Ahora redondeado al próximo cuarto de hora, como defaultHorario() de la web. */
-        fun desdeAhora(horas: Int = 3): Horario {
-            val ahora = OffsetDateTime.now().truncatedTo(ChronoUnit.MINUTES)
-            val resto = ahora.minute % 15
-            return Horario(if (resto == 0) ahora else ahora.plusMinutes((15 - resto).toLong()), horas)
+        fun desdeAhora(horas: Int = 3, ahora: OffsetDateTime = OffsetDateTime.now()): Horario {
+            val minuto = ahora.truncatedTo(ChronoUnit.MINUTES)
+            val resto = minuto.minute % 15
+            return Horario(if (resto == 0) minuto else minuto.plusMinutes((15 - resto).toLong()), horas)
         }
     }
 }
@@ -110,6 +126,8 @@ class BuscarViewModel(private val api: DrivlyApi) : ViewModel() {
         private set
     var horario by mutableStateOf(Horario.desdeAhora())
         private set
+    /** El conductor eligió fecha u hora a mano: no se le mueve sola (salvo que quede en el pasado). */
+    private var horaElegida = false
     var garajes by mutableStateOf<List<GarajeDisponible>>(emptyList())
         private set
     var elegido by mutableStateOf<String?>(null)
@@ -152,6 +170,16 @@ class BuscarViewModel(private val api: DrivlyApi) : ViewModel() {
     }
 
     fun cambiarHorario(nuevo: Horario) {
+        // Cambiar sólo la duración o la modalidad no cuenta como elegir la hora
+        if (nuevo.inicio != horario.inicio) horaElegida = nuevo.inicio != Horario.desdeAhora().inicio
+        horario = nuevo
+        buscar()
+    }
+
+    /** "Llego 20:45" no queda viejo si la app sigue abierta: ver Horario.actualizado(). */
+    fun actualizarHora() {
+        val nuevo = horario.actualizado(horaElegida) ?: return
+        horaElegida = false
         horario = nuevo
         buscar()
     }
@@ -243,6 +271,16 @@ fun BuscarScreen(alElegir: (GarajeDisponible, Horario, Vehiculo?) -> Unit, mensa
         if (vm.garajes.isNotEmpty()) return@LaunchedEffect
         vm.buscar() // mientras tanto, alrededor de Palermo
         if (tienePermisoDeUbicacion(context)) ubicarConGps() else pedirPermiso.launch(PERMISOS_UBICACION)
+    }
+    // Mientras la pantalla está a la vista, cada 30 s (y apenas se vuelve a la app) se pone el horario al día
+    val ciclo = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(ciclo) {
+        ciclo.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                vm.actualizarHora()
+                delay(30_000)
+            }
+        }
     }
     LaunchedEffect(mensaje) {
         if (mensaje != null) {
